@@ -1,7 +1,7 @@
 # 기존 인증서 가져오기
 import {
   to = aws_acm_certificate.main
-  id = "arn:aws:acm:ap-northeast-2:159607424416:certificate/25e3bf38-af1d-4957-8406-3584b9563a1a"
+  id = "arn:aws:acm:ap-northeast-2:159607424416:certificate/76c8be8f-37e4-467b-be42-56978e48d890"
 }
 
 import {
