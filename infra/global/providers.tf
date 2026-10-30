@@ -3,9 +3,9 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project  = var.project
-      Layer    = "global"
-      ManageBy = "terraform"
+      Project   = var.project
+      Layer     = "global"
+      ManagedBy = "terraform"
     }
   }
 }
