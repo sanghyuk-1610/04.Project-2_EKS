@@ -12,3 +12,10 @@ override.tf.json
 
 # OS
 .DS_Store
+
+# Node (app-repo/frontend)
+node_modules/
+build/
+
+# Java (app-repo/backend)
+target/

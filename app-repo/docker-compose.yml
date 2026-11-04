@@ -1,0 +1,75 @@
+# 로컬 실행 (Frontend, Backend, MySQL, Redis)
+# - Backend는 SPRING_PROFILES_ACTIVE=local -> K8s, GitHub Actions, ArgoCD 조회는 Mock 응답
+# - 프로젝트 이름 고정 : Project1 app-repo와 컨테이너, 볼륨 이름이 겹치지 않게 함
+name: hyuk-eks-app
+
+services:
+
+  mysql:
+    # RDS 엔진 버전(8.4)과 맞춤
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root1234
+      MYSQL_DATABASE: demodb
+      MYSQL_USER: demo
+      MYSQL_PASSWORD: demo1234
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-udemo", "-pdemo1234"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - demo-net
+
+  redis:
+    image: redis:7-alpine
+    # prod(K8s)와 동일하게 인증을 켜둔다.
+    # 로컬만 무인증이면 Redis 설정 누락이 prod에서야 드러남
+    command: ["redis-server", "--requirepass", "demo1234"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "demo1234", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - demo-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - demo-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - demo-net
+
+volumes:
+  mysql-data:
+
+networks:
+  demo-net:
+    driver: bridge

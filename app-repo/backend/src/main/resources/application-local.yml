@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:mysql://mysql:3306/demodb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul
+    username: demo
+    password: demo1234
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  data:
+    redis:
+      host: redis
+      port: 6379
+      password: demo1234
+
+# 로컬에는 K8s, GitHub Actions, ArgoCD가 없음 -> app.mode=local 이면 Mock 응답
+app:
+  mode: local
+  k8s:
+    namespace: app
+  github:
+    owner: sanghyuk-1610
+    repo: 04.Project-2_EKS
+    workflow: ci.yml
+    branch: main
+    token: mock-token
+  argocd:
+    namespace: argocd
+    app: project1-prod-app
