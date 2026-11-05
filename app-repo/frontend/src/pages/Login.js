@@ -41,63 +41,72 @@ export default function Login({ onLogin }) {
   return (
     <div className="login">
       <div className="login-grid">
-        <div className="login-intro">
-          <div className="context-name">hyuk-eks</div>
+        <div>
+          <div className="brand">hyuk-eks<small>인프라 데모</small></div>
           <h1 className="login-title">kubeadm에서 EKS로 옮긴 서비스를 직접 움직여 보는 대시보드</h1>
           <p className="login-lead">
             kubeadm으로 운영하던 3-Tier 이커머스 서비스를 Amazon EKS로 옮겼습니다.
             이 화면은 실제 클러스터에 연결돼 있어서, 아래 동작을 버튼으로 실행하고 결과를 바로 확인할 수 있습니다.
           </p>
 
-          <h2 className="login-sub">해볼 수 있는 것</h2>
-          <ul className="try-list">
-            {TRY.map((t) => <li key={t}>{t}</li>)}
-          </ul>
+          <section className="box login-try" aria-labelledby="try-title">
+            <div className="box-head"><h2 className="box-title" id="try-title">해볼 수 있는 것</h2></div>
+            <ul>
+              {TRY.map((t) => <li key={t}>{t}</li>)}
+            </ul>
+          </section>
 
-          <dl className="stack-dl">
-            <dt>인프라</dt><dd>Amazon EKS, Karpenter, Terraform (레이어별 state)</dd>
-            <dt>배포</dt><dd>GitHub Actions (OIDC), ArgoCD (app-of-apps)</dd>
-            <dt>애플리케이션</dt><dd>React, Spring Boot, RDS MySQL 8.4, Redis 7</dd>
-          </dl>
+          <table className="table titleblock box" style={{ marginTop: 16 }}>
+            <tbody>
+              <tr><td>인프라</td><td>Amazon EKS, Karpenter, Terraform (레이어별 state)</td></tr>
+              <tr><td>배포</td><td>GitHub Actions (OIDC), ArgoCD (app-of-apps)</td></tr>
+              <tr><td>애플리케이션</td><td>React, Spring Boot, RDS MySQL 8.4, Redis 7</td></tr>
+            </tbody>
+          </table>
         </div>
 
-        <form className="panel login-form" onSubmit={submit} noValidate>
-          <h2 className="section-title">방문자 등록</h2>
-          <p className="section-desc">이름과 방문 목적은 방문 기록으로 RDS에 저장됩니다.</p>
-
-          <div className="field" style={{ marginTop: 20 }}>
-            <label className="label" htmlFor="visitor-name">이름</label>
-            <input
-              id="visitor-name"
-              className="input"
-              type="text"
-              autoComplete="name"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={Boolean(error && !name.trim())}
-              autoFocus
-            />
-          </div>
-
-          <fieldset className="field" style={{ marginTop: 18, border: 0 }}>
-            <legend className="label" style={{ marginBottom: 6 }}>방문 목적</legend>
-            <div className="choices">
-              {PURPOSES.map((p) => (
-                <label key={p} className="choice">
-                  <input type="radio" name="purpose" value={p} checked={purpose === p} onChange={() => setPurpose(p)} />
-                  {p}
-                </label>
-              ))}
+        <form className="box login-form" onSubmit={submit} noValidate>
+          <div className="box-head">
+            <div>
+              <h2 className="box-title">방문자 등록</h2>
+              <p className="box-desc">이름과 방문 목적은 방문 기록으로 RDS에 저장됩니다.</p>
             </div>
-          </fieldset>
+          </div>
+          <div className="box-body">
+            <div className="field">
+              <label className="label" htmlFor="visitor-name">이름</label>
+              <input
+                id="visitor-name"
+                className="input"
+                type="text"
+                autoComplete="name"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-invalid={Boolean(error && !name.trim())}
+                autoFocus
+              />
+            </div>
 
-          {error && <div className="notice notice-bad" role="alert">{error}</div>}
+            <fieldset className="field" style={{ marginTop: 18, border: 0 }}>
+              <legend className="label" style={{ marginBottom: 6 }}>방문 목적</legend>
+              <div className="choices">
+                {PURPOSES.map((p) => (
+                  <label key={p} className="choice">
+                    <input type="radio" name="purpose" value={p} checked={purpose === p} onChange={() => setPurpose(p)} />
+                    {p}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
-          <button type="submit" className="btn btn-primary login-submit" disabled={loading} aria-busy={loading || undefined}>
-            {loading && <span className="spinner" aria-hidden="true" />}
-            {loading ? '등록하는 중' : '대시보드 열기'}
-          </button>
+            {error && <div className="notice notice-bad" role="alert">{error}</div>}
+
+            <button type="submit" className="btn btn-primary login-submit" disabled={loading} aria-busy={loading || undefined}>
+              {loading && <span className="spinner" aria-hidden="true" />}
+              {loading ? '등록하는 중' : '대시보드 열기'}
+            </button>
+          </div>
         </form>
       </div>
     </div>

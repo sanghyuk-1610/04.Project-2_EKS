@@ -2,16 +2,16 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { getArgoCDStatus, getCiStatus, getDeployments, getHpa, getNodes, getPods } from '../api';
 import StackDiagram from '../diagrams/StackDiagram';
 import { COMPONENTS, DECISIONS, DETAILS, deployDiagram, networkDiagram, requestDiagram } from '../diagrams/architecture';
-import { KeyValue, MockTag, PageHead, Panel, Section } from '../components/ui';
+import { Box, KeyValue, MockTag, SheetHead } from '../components/ui';
 import usePolling from '../hooks/usePolling';
 import { CI_LABEL, capacityLabel, shortNode, shortSha } from '../lib/format';
 
 const INTERVAL = 15;
 
 const TABS = [
-  { id: 'request', label: '요청 흐름', build: requestDiagram },
-  { id: 'network', label: '네트워크 배치', build: networkDiagram },
-  { id: 'deploy', label: '배포 흐름', build: deployDiagram },
+  { id: 'request', code: 'A-01', label: '요청 흐름', build: requestDiagram },
+  { id: 'network', code: 'A-02', label: '네트워크 배치', build: networkDiagram },
+  { id: 'deploy', code: 'A-03', label: '배포 흐름', build: deployDiagram },
 ];
 
 const FIRST_SELECTED = { request: 'alb', network: 'nat', deploy: 'actions' };
@@ -121,16 +121,17 @@ export default function Architecture() {
 
   return (
     <>
-      <PageHead
-        title="아키텍처"
-        lead="AWS 리소스와 클러스터가 어떻게 이어지는지 세 장의 그림으로 봅니다. 그림의 아이콘을 누르면 설정값이 나옵니다."
+      <SheetHead
+        code={current.code}
+        title={current.label}
+        lead="AWS 리소스와 클러스터가 어떻게 이어지는지 도면 세 장으로 봅니다. 그림의 아이콘을 누르면 오른쪽에 설정값이 나옵니다."
         updatedAt={updatedAt}
         loading={loading}
         onRefresh={refresh}
         interval={INTERVAL}
       />
 
-      <div className="tabs" role="tablist" aria-label="아키텍처 그림" onKeyDown={onTabKey}>
+      <div className="tabs" role="tablist" aria-label="아키텍처 도면" onKeyDown={onTabKey}>
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -144,27 +145,29 @@ export default function Architecture() {
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
           >
-            {t.label}
+            <span className="mono">{t.code}</span>{t.label}
           </button>
         ))}
       </div>
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        <StackDiagram
-          diagram={diagram}
-          selected={selectedId}
-          onSelect={(id) => setSelected((s) => ({ ...s, [tab]: id }))}
-        />
+      <div className="sheet-grid" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        <div className="sheet-main">
+          <StackDiagram
+            diagram={diagram}
+            selected={selectedId}
+            onSelect={(id) => setSelected((s) => ({ ...s, [tab]: id }))}
+          />
+        </div>
 
-        <div className="cols cols-wide-left" style={{ marginTop: 20, marginBottom: 36 }}>
-          <Panel title={detail?.title || '항목을 고르세요'} actions={rows.length ? <MockTag data={data.nodes} /> : null}>
+        <aside className="sheet-rail" aria-label="부품 상세와 결정">
+          <Box id="part" title={detail?.title || '부품 상세'} actions={rows.length ? <MockTag data={data.nodes} /> : null}>
             {detail ? (
               <>
-                <p className="subtle" style={{ marginBottom: 14, maxWidth: '64ch' }}>{detail.desc}</p>
+                <p className="subtle" style={{ marginBottom: 12, fontSize: 13 }}>{detail.desc}</p>
                 <KeyValue items={detail.specs} />
                 {rows.length > 0 && (
                   <>
-                    <h4 className="label" style={{ margin: '18px 0 8px' }}>지금 클러스터</h4>
+                    <h3 className="label" style={{ margin: '16px 0 8px' }}>지금 클러스터</h3>
                     <KeyValue items={rows.map(([k, v]) => [<span className="mono">{k}</span>, v])} />
                   </>
                 )}
@@ -172,9 +175,9 @@ export default function Architecture() {
             ) : (
               <p className="muted">그림에서 아이콘을 누르면 이 자리에 설정값이 나옵니다.</p>
             )}
-          </Panel>
+          </Box>
 
-          <Panel title="이 그림에 담긴 결정">
+          <Box id="decisions" title="이 도면에 담긴 결정">
             <dl className="decisions">
               {DECISIONS[tab].map(([k, v]) => (
                 <div key={k}>
@@ -183,40 +186,43 @@ export default function Architecture() {
                 </div>
               ))}
             </dl>
-          </Panel>
+          </Box>
+        </aside>
+
+        <div className="sheet-under">
+          <Box
+            id="components"
+            title="클러스터 안 구성 요소"
+            desc="핵심 애드온은 EKS 관리형 애드온으로, 나머지는 ArgoCD app-of-apps로 설치합니다. AWS 권한이 필요한 7개만 Pod Identity로 자기 Role을 받습니다."
+            flush
+          >
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">구성 요소</th>
+                    <th scope="col">Namespace</th>
+                    <th scope="col">설치</th>
+                    <th scope="col">배치</th>
+                    <th scope="col">AWS 권한</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPONENTS.map((c) => (
+                    <tr key={c.name}>
+                      <td>{c.name}</td>
+                      <td className="mono subtle">{c.ns}</td>
+                      <td className="subtle">{c.install}</td>
+                      <td className="subtle">{c.place}</td>
+                      <td>{c.aws === '없음' ? <span className="muted">없음</span> : c.aws}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Box>
         </div>
       </div>
-
-      <Section
-        id="components"
-        title="클러스터 안 구성 요소"
-        desc="핵심 애드온은 EKS 관리형 애드온으로, 나머지는 ArgoCD app-of-apps로 설치합니다. AWS 권한이 필요한 7개만 Pod Identity로 자기 Role을 받습니다."
-      >
-        <div className="panel table-wrap" style={{ marginTop: 4 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">구성 요소</th>
-                <th scope="col">Namespace</th>
-                <th scope="col">설치</th>
-                <th scope="col">배치</th>
-                <th scope="col">AWS 권한</th>
-              </tr>
-            </thead>
-            <tbody>
-              {COMPONENTS.map((c) => (
-                <tr key={c.name}>
-                  <td>{c.name}</td>
-                  <td className="mono subtle">{c.ns}</td>
-                  <td className="subtle">{c.install}</td>
-                  <td className="subtle">{c.place}</td>
-                  <td>{c.aws === '없음' ? <span className="muted">없음</span> : c.aws}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Section>
     </>
   );
 }

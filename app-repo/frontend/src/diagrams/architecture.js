@@ -42,7 +42,21 @@ export function requestDiagram(live = {}) {
 }
 
 // ───── 2. 네트워크 배치 ─────
-export function networkDiagram(live = {}) {
+// 개요 도면의 부품 번호 (그림의 번호 = 부품표 No). ALB는 AZ마다 그려서 2a에만 번호를 붙임
+export const NETWORK_CALLOUTS = {
+  eks: 1, s3: 2, ecr: 3, secrets: 4, cloudwatch: 5, iam: 6, alb: 7, nat: 8, rds: 9, 'nodes-a': 10, 'nodes-c': 11, 'nodes-d': 12,
+};
+
+// live[zone] : 글자 하나 (아키텍처 페이지) 또는 { text, tone, chips } (개요 도면)
+const zoneLive = (v) => (v && typeof v === 'object' ? { live: { text: v.text, tone: v.tone }, chips: v.chips } : { live: v });
+
+export function networkDiagram(live = {}, opts = {}) {
+  const d = networkBase(live);
+  if (!opts.callouts) return d;
+  return { ...d, nodes: d.nodes.map((n) => ({ ...n, callout: NETWORK_CALLOUTS[n.key || n.id] })) };
+}
+
+function networkBase(live) {
   return {
     id: 'network',
     title: '네트워크 배치',
@@ -78,9 +92,9 @@ export function networkDiagram(live = {}) {
       { id: 'alb', cx: 854, top: 424, icon: 'elb', name: 'Elastic Load Balancing', role: 'ALB 노드', key: 'alb-d' },
 
       { id: 'rds', cx: 216, top: 654, icon: 'rds', name: 'Amazon RDS', role: 'Single-AZ' },
-      { id: 'nodes', cx: 370, top: 654, width: 152, icon: 'ec2', name: 'Amazon EC2', role: 'system, default', live: live['ap-northeast-2a'], key: 'nodes-a' },
-      { id: 'nodes', cx: 610, top: 654, width: 152, icon: 'ec2', name: 'Amazon EC2', role: 'system, stateful', live: live['ap-northeast-2c'], key: 'nodes-c' },
-      { id: 'nodes', cx: 854, top: 654, width: 152, icon: 'ec2', name: 'Amazon EC2', role: 'default', live: live['ap-northeast-2d'], key: 'nodes-d' },
+      { id: 'nodes', cx: 370, top: 654, width: 152, icon: 'ec2', name: 'Amazon EC2', role: 'system, default', ...zoneLive(live['ap-northeast-2a']), key: 'nodes-a' },
+      { id: 'nodes', cx: 610, top: 654, width: 152, icon: 'ec2', name: 'Amazon EC2', role: 'system, stateful', ...zoneLive(live['ap-northeast-2c']), key: 'nodes-c' },
+      { id: 'nodes', cx: 854, top: 654, width: 152, icon: 'ec2', name: 'Amazon EC2', role: 'default', ...zoneLive(live['ap-northeast-2d']), key: 'nodes-d' },
     ],
     edges: [
       { kind: 'sub', d: 'M370 650 V528', label: { x: 380, y: 587, text: '0.0.0.0/0', anchor: 'start' } },

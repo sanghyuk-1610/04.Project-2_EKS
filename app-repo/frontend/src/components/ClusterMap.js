@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Status } from './ui';
-import { capacityLabel, shortNode, shortPod, toneOf } from '../lib/format';
+import { capacityLabel, shortNode, shortPod, timeAgo, toneOf } from '../lib/format';
 
 // 명세 기준 AZ 순서 (VPC 서브넷 2a, 2c, 2d)
 const ZONES = ['ap-northeast-2a', 'ap-northeast-2c', 'ap-northeast-2d'];
@@ -22,7 +22,7 @@ const sortNodes = (a, b) =>
   a.name.localeCompare(b.name);
 
 // Pod 상태 : Running인데 Ready가 아니면(Readiness 실패) 주의로 표시
-const podTone = (pod) => {
+export const podTone = (pod) => {
   if (pod.status === 'Running' && pod.ready && pod.ready.startsWith('0/')) return 'warn';
   return toneOf(pod.status);
 };
@@ -38,6 +38,9 @@ function useNewNames(names) {
   return fresh;
 }
 
+// 1시간 안에 생긴 노드는 언제 생겼는지 보여줌 (Karpenter가 방금 띄운 노드 구분)
+const recent = (iso) => iso && Date.now() - new Date(iso).getTime() < 3600_000;
+
 function NodeBox({ node, pods, isNew, newPods }) {
   const system = node.role === 'System';
   const spot = node.capacityType === 'spot';
@@ -46,12 +49,13 @@ function NodeBox({ node, pods, isNew, newPods }) {
     <div className={cls}>
       <div className="node-head">
         <span className="node-name" title={node.name}>{shortNode(node.name)}</span>
-        <Status tone={toneOf(node.status)}>{node.status === 'Ready' ? 'Ready' : node.status}</Status>
+        <Status tone={toneOf(node.status)}>{node.status}</Status>
       </div>
       <div className="node-meta">
         <span>{system ? '시스템 노드그룹' : `Karpenter ${node.nodePool || ''}`}</span>
         <span className="mono">{node.instanceType}</span>
         <span>{capacityLabel(node.capacityType)}</span>
+        {!system && recent(node.createdAt) && <span>{timeAgo(node.createdAt)} 추가</span>}
       </div>
       {system ? (
         <div className="node-note">ArgoCD, Karpenter, LBC 같은 관리 Pod가 뜨는 노드</div>
@@ -76,14 +80,13 @@ function NodeBox({ node, pods, isNew, newPods }) {
 }
 
 export default function ClusterMap({ nodes, pods }) {
-  const zones = [...ZONES, ...nodes.map((n) => n.zone).filter((z) => z && !ZONES.includes(z))];
-  const uniqueZones = [...new Set(zones)];
+  const zones = [...new Set([...ZONES, ...nodes.map((n) => n.zone).filter(Boolean)])];
   const newNodes = useNewNames(nodes.map((n) => n.name));
   const newPods = useNewNames(pods.map((p) => p.name));
 
   return (
     <div className="cmap">
-      {uniqueZones.map((zone) => {
+      {zones.map((zone) => {
         const zoneNodes = nodes.filter((n) => n.zone === zone).sort(sortNodes);
         const podCount = pods.filter((p) => zoneNodes.some((n) => n.name === p.nodeName)).length;
         return (

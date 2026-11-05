@@ -38,6 +38,10 @@ export const getLoadStatus = () => api.get('/infra/load/status');
 export const getDeployments = () => api.get('/infra/deployments');
 export const getEvents = (limit = 20) => api.get('/infra/events', { params: { limit } });
 export const getPodMetrics = () => api.get('/infra/metrics');
+export const getTimeline = () => api.get('/infra/timeline');
+export const getClusterInfo = () => api.get('/infra/cluster');
+export const getSecrets = () => api.get('/infra/secrets');
+export const getDependencies = () => api.get('/infra/dependencies');
 
 // ── 요청 처리 Pod ──
 export const getWhoami = () => api.get('/whoami');

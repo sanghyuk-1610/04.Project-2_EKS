@@ -89,3 +89,34 @@ export const CI_LABEL = {
 export const capacityLabel = (ct) => (ct === 'spot' ? 'Spot' : ct === 'on-demand' ? 'On-Demand' : ct || '');
 
 export const formatNumber = (n) => (typeof n === 'number' ? n.toLocaleString('ko-KR') : n ?? '');
+
+// epoch ms -> 14:05, 14:05:10
+export const hhmm = (ms) => {
+  const d = new Date(ms);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+export const hhmmss = (ms) => clock(new Date(ms));
+
+// 남은 시간 4:05
+export const mmss = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+};
+
+// v1.34.1-eks-113cf36 -> 1.34
+export const minorVersion = (v) => {
+  const m = /^v?(\d+\.\d+)/.exec(v || '');
+  return m ? m[1] : null;
+};
+
+// 타임라인, 부품표에서 쓰는 상태 이름 (색과 같이 글자로도 보여줌)
+export const STATE_LABEL = {
+  ok: '정상',
+  warn: '주의',
+  bad: '장애',
+  busy: '진행 중',
+  idle: '실행 없음',
+};
+
+// 가장 오래된 것부터 (삭제 대상 고르기 등)
+export const byCreated = (a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || ''));

@@ -15,9 +15,32 @@ spring:
   cache:
     type: redis
 
+  # 장애 때 화면이 오래 멈추지 않게 연결 대기 시간을 짧게 (기본값 Hikari 30초, Redis 60초)
+  datasource:
+    hikari:
+      connection-timeout: 5000
+  data:
+    redis:
+      timeout: 2s
+      connect-timeout: 2s
+
+  # @Scheduled 2개 (타임라인 10초 기록, 부하 상태 2초 동기화)가 서로 기다리지 않게
+  task:
+    scheduling:
+      pool:
+        size: 2
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
 server:
   port: 8080
+
+app:
+  load:
+    # 부하 시작 후 자동 중지까지 (켜 둔 채 잊어도 노드 비용이 계속 나가지 않게)
+    duration-seconds: 300
+  probe:
+    # Readiness 실패 모드 유지 시간 (실패한 Pod에는 "정상으로" 요청이 닿지 않아서 자동 복구)
+    readiness-fail-seconds: 60

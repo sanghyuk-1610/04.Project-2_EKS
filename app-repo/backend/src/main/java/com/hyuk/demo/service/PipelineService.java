@@ -251,10 +251,11 @@ public class PipelineService {
         m.put("status", "completed");
         m.put("conclusion", "success");
         m.put("result", "SUCCESS");
-        m.put("startedAt", OffsetDateTime.now().minusMinutes(48).toString());
+        // 시각은 앱 시작 시각 기준으로 고정 (타임라인 예시 기록의 #42 빌드와 같은 시각)
+        m.put("startedAt", MockScenario.iso(MockScenario.CI_STARTED));
         m.put("duration", "2m 48s");
         m.put("event", "push");
-        m.put("commitSha", "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678");
+        m.put("commitSha", MockScenario.CI_SHA);
         m.put("commitMessage", "feat: 노드 목록에 Karpenter NodePool 표시");
         m.put("actor", githubOwner);
         m.put("url", actionsPageUrl());
@@ -268,9 +269,9 @@ public class PipelineService {
         m.put("namespace", argocdNamespace);
         m.put("syncStatus", "Synced");
         m.put("healthStatus", "Healthy");
-        m.put("revision", "9f2c1e7d4b8a6c3e5f7091a2b4c6d8e0f1a3b5c7");
+        m.put("revision", MockScenario.REVISION);
         m.put("operationPhase", "Succeeded");
-        m.put("lastSyncedAt", OffsetDateTime.now().minusMinutes(44).toString());
+        m.put("lastSyncedAt", MockScenario.iso(MockScenario.SYNC_FINISHED));
         m.put("reconciledAt", OffsetDateTime.now().minusMinutes(2).toString());
         m.put("mock", true);
         return m;

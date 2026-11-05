@@ -1,205 +1,226 @@
-import React, { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  getArgoCDStatus, getCiStatus, getHpa, getNodes, getPods, getProbeStatus, getVisitorStats, getVisitors,
+  getArgoCDStatus, getCiStatus, getClusterInfo, getDependencies, getDeployments, getEvents, getNodes, getPods, getSecrets, getWhoami,
 } from '../api';
-import ClusterMap from '../components/ClusterMap';
-import { KeyValue, MockTag, PageHead, Panel, Section, Status, EmptyRow } from '../components/ui';
+import StackDiagram from '../diagrams/StackDiagram';
+import { networkDiagram } from '../diagrams/architecture';
+import { Box, Callout, EmptyRow, MockTag, SheetHead, Status } from '../components/ui';
 import usePolling from '../hooks/usePolling';
-import { CI_LABEL, ciTone, dateTime, shortSha, timeAgo, toneOf } from '../lib/format';
+import { eventText, shortObject } from '../lib/events';
+import { hhmmss, minorVersion, shortPod, shortSha } from '../lib/format';
 
 const INTERVAL = 10;
+const ZONES = ['ap-northeast-2a', 'ap-northeast-2c', 'ap-northeast-2d'];
+const POOL_ORDER = { system: 0, default: 1, stateful: 2 };
+const PULL_ERRORS = ['ErrImagePull', 'ImagePullBackOff', 'InvalidImageName'];
 
 const value = (r, fallback) => (r.status === 'fulfilled' ? r.value.data : fallback);
+const pad = (n) => String(n).padStart(2, '0');
+const stamp = (d) => (d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hhmmss(d.getTime())}` : '');
 
-// app=frontend 같은 Pod 묶음의 상태 요약 (Ready 수 / 전체)
-function workload(pods, app) {
-  const list = pods.filter((p) => p.app === app);
-  const ready = list.filter((p) => p.status === 'Running' && !String(p.ready || '').startsWith('0/')).length;
-  const tone = list.length === 0 ? 'bad' : ready === list.length ? 'ok' : 'warn';
-  return { tone, label: list.length ? `Ready ${ready}/${list.length}` : 'Pod 없음' };
+// AZ 하나의 노드 요약 : 도면의 EC2 아래 글자와 인스턴스 칩, 부품표 10~12번
+function zoneSummary(nodes, zone) {
+  const list = nodes.filter((n) => n.zone === zone);
+  const spot = list.filter((n) => n.capacityType === 'spot').length;
+  const notReady = list.filter((n) => n.status !== 'Ready').length;
+  const groups = {};
+  list.forEach((n) => {
+    const pool = n.nodePool || (n.role === 'System' ? 'system' : 'node');
+    const spotNode = n.capacityType === 'spot';
+    const k = `${pool}${spotNode ? '-spot' : ''}`;
+    groups[k] = groups[k] || { label: pool, n: 0, spot: spotNode, title: `${pool} ${spotNode ? 'Spot' : 'On-Demand'}` };
+    groups[k].n += 1;
+  });
+  const chips = Object.values(groups).sort((a, b) => (POOL_ORDER[a.label] ?? 9) - (POOL_ORDER[b.label] ?? 9) || a.spot - b.spot);
+  return {
+    count: list.length,
+    text: list.length ? `노드 ${list.length}대${spot ? `, Spot ${spot}` : ''}` : '노드 없음',
+    state: list.length ? `${list.length}대${spot ? `, Spot ${spot}` : ''}` : '없음',
+    tone: !list.length ? 'idle' : notReady ? 'warn' : 'ok',
+    chips,
+  };
+}
+
+// 부품표 : 상태 점이 있는 행만 실시간 확인값, 없는 행은 설계값 (backend에 AWS 권한이 없어서)
+function billOfMaterials(d, local) {
+  const { cluster, pods, deployments, secrets, ci, deps } = d;
+  const appPods = pods.filter((p) => p.app === 'frontend' || p.app === 'backend');
+  const targets = appPods.filter((p) => p.targetHealth);
+  const healthy = targets.filter((p) => p.targetHealth === 'healthy').length;
+  const pullFailed = pods.some((p) => PULL_ERRORS.includes(p.status));
+  const tags = [...new Set(deployments.map((x) => shortSha(x.imageTag)))];
+  const readySecrets = secrets.filter((s) => s.ready).length;
+  const zones = ZONES.map((z) => zoneSummary(d.nodes, z));
+  const rds = deps?.rds;
+
+  const live = (tone, state, source) => ({ tone, state, source });
+  const fixed = (state, source) => ({ tone: null, state, source });
+
+  return [
+    {
+      no: 1, name: 'Amazon EKS', where: '리전, 컨트롤 플레인',
+      ...(!cluster ? live('idle', '확인 중')
+        : cluster.reachable ? live('ok', `API 응답 v${minorVersion(cluster.version) || '?'}`, 'K8s API /version 응답')
+          : live('bad', '응답 없음', 'K8s API /version 호출 실패')),
+    },
+    { no: 2, name: 'Amazon S3', where: '리전, Gateway Endpoint', ...fixed('Loki, ECR 레이어', 'Terraform data 레이어 설계값') },
+    {
+      no: 3, name: 'Amazon ECR', where: '리전',
+      ...(!pods.length ? live('idle', '확인 중')
+        : pullFailed ? live('bad', 'pull 실패', 'Pod 상태 ImagePullBackOff')
+          : live('ok', tags.length === 1 ? `태그 ${tags[0]}` : 'pull 정상', '실행 중인 Pod의 이미지 pull 상태')),
+    },
+    {
+      no: 4, name: 'Secrets Manager', where: '리전, ESO가 읽음',
+      ...(!secrets.length ? live('idle', '확인 중')
+        : live(readySecrets === secrets.length ? 'ok' : readySecrets ? 'warn' : 'bad', `동기화 ${readySecrets}/${secrets.length}`, 'ExternalSecret Ready 조건')),
+    },
+    { no: 5, name: 'CloudWatch Logs', where: '리전', ...fixed('control plane 로그', 'api, audit, authenticator 7일') },
+    { no: 6, name: 'AWS IAM', where: '리전', ...fixed('Pod Identity 7개', 'Terraform eks 레이어 설계값') },
+    {
+      no: 7, name: 'ALB', where: 'Public 서브넷 3개',
+      ...(!targets.length ? live('idle', pods.length ? 'gate 없음' : '확인 중', 'Pod readiness gate')
+        : live(healthy === targets.length ? 'ok' : healthy ? 'warn' : 'bad', `대상 ${healthy}/${targets.length} healthy`, 'LBC readiness gate 조건 (target-health)')),
+    },
+    {
+      no: 8, name: 'NAT Gateway', where: '2a Public',
+      ...(!ci ? live('idle', '확인 중')
+        : !ci.mock || local ? live('ok', '외부 통신 정상', 'backend -> api.github.com 응답으로 확인')
+          : live('warn', 'GitHub API 응답 없음', 'backend -> api.github.com 호출 실패')),
+    },
+    {
+      no: 9, name: 'RDS MySQL 8.4', where: '2a Private, Single-AZ',
+      ...(!rds ? live('idle', '확인 중')
+        : rds.ok ? live('ok', `연결됨 ${rds.ms}ms`, 'backend에서 SELECT 1')
+          : live('bad', '응답 없음', 'backend에서 SELECT 1 실패')),
+    },
+    ...zones.map((z, i) => ({
+      no: 10 + i, name: 'EKS 노드', where: `${ZONES[i].slice(-2)} Private`,
+      ...(d.nodes.length ? live(z.tone, z.state, 'K8s Node 목록 (Ready 조건)') : live('idle', '확인 중')),
+    })),
+  ];
 }
 
 export default function Overview() {
-  const [data, setData] = useState({
-    nodes: [], pods: [], hpa: null, probes: {}, ci: null, argocd: null, visitors: [], stats: null, dbOk: null,
+  const [d, setD] = useState({
+    nodes: [], pods: [], argocd: null, ci: null, deployments: [], events: [], cluster: null, secrets: [], deps: null, whoami: null,
   });
 
   const load = useCallback(async () => {
     const r = await Promise.allSettled([
-      getNodes(), getPods('app'), getHpa(), getProbeStatus(), getCiStatus(), getArgoCDStatus(),
-      getVisitors(), getVisitorStats(),
+      getNodes(), getPods('app'), getArgoCDStatus(), getCiStatus(), getDeployments(), getEvents(6),
+      getClusterInfo(), getSecrets(), getDependencies(), getWhoami(),
     ]);
-    setData({
+    setD({
       nodes: value(r[0], []),
       pods: value(r[1], []),
-      hpa: value(r[2], null),
-      probes: value(r[3], {}),
-      ci: value(r[4], null),
-      argocd: value(r[5], null),
-      visitors: value(r[6], []),
-      stats: value(r[7], null),
-      // 방문 기록 조회가 되면 RDS 연결이 살아 있는 것
-      dbOk: r[6].status === 'fulfilled',
+      argocd: value(r[2], null),
+      ci: value(r[3], null),
+      deployments: value(r[4], []),
+      events: value(r[5], []),
+      cluster: value(r[6], null),
+      secrets: value(r[7], []),
+      deps: value(r[8], null),
+      whoami: value(r[9], null),
     });
   }, []);
-
   const { updatedAt, loading, refresh } = usePolling(load, INTERVAL * 1000);
-  const { nodes, pods, hpa, probes, ci, argocd, visitors, stats, dbOk } = data;
 
-  const spot = nodes.filter((n) => n.capacityType === 'spot').length;
-  const system = nodes.filter((n) => n.role === 'System').length;
-  const readyPods = pods.filter((p) => p.status === 'Running' && !String(p.ready || '').startsWith('0/')).length;
-  const fe = workload(pods, 'frontend');
-  const be = workload(pods, 'backend');
-  const redis = workload(pods, 'redis');
+  const local = d.whoami?.mode === 'local';
+  const diagram = useMemo(() => {
+    const live = {};
+    if (d.nodes.length) ZONES.forEach((z) => { live[z] = zoneSummary(d.nodes, z); });
+    return networkDiagram(live, { callouts: true });
+  }, [d.nodes]);
+  const bom = billOfMaterials(d, local);
+  const tag = d.deployments.find((x) => x.name === 'backend')?.imageTag;
 
   return (
     <>
-      <PageHead
-        title="개요"
-        lead="지금 클러스터에 떠 있는 노드와 Pod, 서비스 상태, 최근 배포를 한 화면에서 봅니다."
+      <SheetHead
+        code="N-01"
+        title="네트워크 배치와 지금 상태"
+        lead="AWS 리소스가 어느 서브넷에 있는지와 지금 상태를 한 장으로 봅니다. 그림의 번호는 오른쪽 부품표의 번호입니다."
         updatedAt={updatedAt}
         loading={loading}
         onRefresh={refresh}
         interval={INTERVAL}
+        extra={<MockTag data={[d.nodes, d.pods, d.ci ? [d.ci] : []]} />}
       />
 
-      <div className="facts" role="list">
-        <div className="fact" role="listitem">
-          <div className="fact-label">노드</div>
-          <div className="fact-value">{nodes.length}대</div>
-          <div className="fact-note">시스템 {system}대, Spot {spot}대</div>
+      <div className="sheet-grid">
+        <div className="sheet-main">
+          <StackDiagram diagram={diagram} hideCaption />
         </div>
-        <div className="fact" role="listitem">
-          <div className="fact-label">app Pod</div>
-          <div className="fact-value">{readyPods}/{pods.length}</div>
-          <div className="fact-note">Ready / 전체</div>
-        </div>
-        <div className="fact" role="listitem">
-          <div className="fact-label">backend Pod (HPA)</div>
-          <div className="fact-value">{hpa?.currentReplicas ?? '-'}</div>
-          <div className="fact-note">
-            {hpa ? `범위 ${hpa.minReplicas}~${hpa.maxReplicas}, CPU ${hpa.currentCpuPercent}%` : '불러오는 중'}
-          </div>
-        </div>
-        <div className="fact" role="listitem">
-          <div className="fact-label">방문자</div>
-          <div className="fact-value">{stats ? `${stats.total}명` : '-'}</div>
-          <div className="fact-note">{stats ? `오늘 ${stats.today}명` : '불러오는 중'}</div>
-        </div>
-      </div>
 
-      <Section
-        id="cluster"
-        title="노드와 Pod 배치"
-        desc="AZ별로 노드를 나누고 각 노드에 올라간 app 네임스페이스 Pod를 표시합니다."
-        actions={
-          <>
-            <div className="legend" aria-label="범례">
-              <span className="legend-item"><span className="legend-swatch" />On-Demand</span>
-              <span className="legend-item"><span className="legend-swatch legend-swatch-spot" />Spot</span>
+        <aside className="sheet-rail" aria-label="부품표와 표제란">
+          <Box id="bom" title="부품표" flush foot={(
+            <div className="legend">
+              <span><i className="sw" />On-Demand</span>
+              <span><i className="sw sw-dash" />Spot</span>
+              <span><Status tone="ok">정상</Status></span>
+              <span><Status tone="warn">주의</Status></span>
+              <span>점 없음 = 설계값</span>
             </div>
-            <MockTag data={nodes} />
-          </>
-        }
-      >
-        <div className="panel">
-          <ClusterMap nodes={nodes} pods={pods} />
-        </div>
-      </Section>
-
-      <div className="cols cols-wide-left">
-        <Section id="services" title="서비스 상태">
-          <div className="panel table-wrap">
-            <table className="table">
-              <thead>
-                <tr><th scope="col">구성 요소</th><th scope="col">구성</th><th scope="col">위치</th><th scope="col">상태</th></tr>
-              </thead>
+          )}>
+            <table className="table bom">
               <tbody>
-                <tr>
-                  <td>Frontend</td><td className="subtle">React, Nginx</td><td className="subtle">Karpenter default</td>
-                  <td><Status tone={fe.tone}>{fe.label}</Status></td>
-                </tr>
-                <tr>
-                  <td>Backend</td><td className="subtle">Spring Boot, HPA 2~10</td><td className="subtle">Karpenter default</td>
-                  <td><Status tone={be.tone}>{be.label}</Status></td>
-                </tr>
-                <tr>
-                  <td>Redis</td><td className="subtle">StatefulSet, EBS 5Gi</td><td className="subtle">Karpenter stateful</td>
-                  <td><Status tone={redis.tone}>{redis.label}</Status></td>
-                </tr>
-                <tr>
-                  <td>MySQL</td><td className="subtle">RDS db.t4g.micro</td><td className="subtle">ap-northeast-2a</td>
-                  <td>
-                    {dbOk === null ? <Status>확인 중</Status>
-                      : <Status tone={dbOk ? 'ok' : 'bad'}>{dbOk ? '연결됨' : '응답 없음'}</Status>}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Liveness Probe</td><td className="subtle mono">/healthz</td><td className="subtle">backend</td>
-                  <td><Status tone={probes.livenessFailMode ? 'bad' : 'ok'}>{probes.livenessFailMode ? '실패 모드' : '정상'}</Status></td>
-                </tr>
-                <tr>
-                  <td>Readiness Probe</td><td className="subtle mono">/readyz</td><td className="subtle">backend</td>
-                  <td><Status tone={probes.readinessFailMode ? 'warn' : 'ok'}>{probes.readinessFailMode ? '실패 모드' : '정상'}</Status></td>
-                </tr>
+                {bom.map((row) => (
+                  <tr key={row.no}>
+                    <td className="no"><Callout n={row.no} /></td>
+                    <td>
+                      <div className="nm">{row.name}</div>
+                      <div className="wh">{row.where}</div>
+                    </td>
+                    <td className="st" title={row.source}>
+                      {row.tone ? <Status tone={row.tone}>{row.state}</Status> : <span className="fixed">{row.state}</span>}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-          </div>
-        </Section>
+          </Box>
 
-        <Section
-          id="delivery"
-          title="최근 배포"
-          actions={<><MockTag data={ci} /><Link className="foot-link" to="/app/cicd">배포 파이프라인 보기</Link></>}
-        >
-          <div className="panel">
-            <div className="panel-body">
-              <h3 className="panel-title" style={{ marginBottom: 10 }}>GitHub Actions</h3>
-              {ci ? (
-                <KeyValue items={[
-                  ['결과', <Status tone={ciTone(ci.result)}>{CI_LABEL[ci.result] || ci.result}</Status>],
-                  ci.runNumber && ['실행', `#${ci.runNumber}, ${timeAgo(ci.startedAt)}`],
-                  ci.commitSha && ['커밋', <><span className="mono">{shortSha(ci.commitSha)}</span> <span className="subtle">{ci.commitMessage}</span></>],
-                  ci.duration && ['소요 시간', ci.duration],
-                ]} />
-              ) : <p className="muted">불러오는 중</p>}
-            </div>
-            <div className="panel-body" style={{ borderTop: '1px solid var(--rule-soft)' }}>
-              <h3 className="panel-title" style={{ marginBottom: 10 }}>ArgoCD</h3>
-              {argocd ? (
-                <KeyValue items={[
-                  ['동기화', <Status tone={toneOf(argocd.syncStatus)}>{argocd.syncStatus}</Status>],
-                  ['상태', <Status tone={toneOf(argocd.healthStatus)}>{argocd.healthStatus}</Status>],
-                  ['리비전', <span className="mono">{shortSha(argocd.revision)}</span>],
-                  argocd.lastSyncedAt && ['마지막 Sync', `${timeAgo(argocd.lastSyncedAt)} (${dateTime(argocd.lastSyncedAt)})`],
-                ]} />
-              ) : <p className="muted">불러오는 중</p>}
-            </div>
-          </div>
-        </Section>
-      </div>
+          <Box id="titleblock" title="표제란" flush>
+            <table className="table titleblock">
+              <tbody>
+                <tr><td>프로젝트</td><td className="big">hyuk-eks</td></tr>
+                <tr><td>도면</td><td>N-01 네트워크 배치</td></tr>
+                <tr><td>리전</td><td className="mono">ap-northeast-2</td></tr>
+                <tr><td>클러스터</td><td className="mono">{d.cluster?.version ? `EKS v${minorVersion(d.cluster.version)}` : '확인 중'}</td></tr>
+                <tr><td>리비전</td><td className="mono">{d.argocd ? `${shortSha(d.argocd.revision)} (ArgoCD ${d.argocd.syncStatus})` : '확인 중'}</td></tr>
+                <tr><td>이미지</td><td className="mono">{tag ? `${shortSha(tag)}${d.ci?.runNumber ? ` (GHA #${d.ci.runNumber})` : ''}` : '확인 중'}</td></tr>
+                <tr><td>처리 Pod</td><td className="mono" title="이 화면의 마지막 요청을 처리한 backend Pod">{d.whoami ? shortPod(d.whoami.podName) : '확인 중'}</td></tr>
+                <tr><td>갱신</td><td className="mono">{stamp(updatedAt)}</td></tr>
+              </tbody>
+            </table>
+          </Box>
+        </aside>
 
-      <Section id="visitors" title="최근 방문자" desc="입장할 때 남긴 이름과 방문 목적은 RDS visitors 테이블에 저장됩니다.">
-        <div className="panel table-wrap">
-          <table className="table">
-            <thead>
-              <tr><th scope="col">이름</th><th scope="col">방문 목적</th><th scope="col">방문 시각</th></tr>
-            </thead>
-            <tbody>
-              {visitors.slice().reverse().slice(0, 6).map((v) => (
-                <tr key={v.id}>
-                  <td>{v.name}</td>
-                  <td className="subtle">{v.purpose}</td>
-                  <td className="subtle nowrap">{dateTime(v.visitedAt)}</td>
-                </tr>
-              ))}
-              {visitors.length === 0 && <EmptyRow colSpan={3}>아직 방문 기록이 없습니다.</EmptyRow>}
-            </tbody>
-          </table>
+        <div className="sheet-under">
+          <Box id="events" title="최근 이벤트" desc="app 네임스페이스의 쿠버네티스 Event입니다. 원문은 내용에 마우스를 올리면 보입니다." flush>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr><th scope="col">시각</th><th scope="col">유형</th><th scope="col">이유</th><th scope="col">대상</th><th scope="col">내용</th></tr>
+                </thead>
+                <tbody>
+                  {d.events.map((ev, i) => (
+                    <tr key={`${ev.object}-${ev.reason}-${i}`}>
+                      <td className="mono subtle nowrap">{ev.timestamp ? hhmmss(new Date(ev.timestamp).getTime()) : ''}</td>
+                      <td><Status tone={ev.type === 'Warning' ? 'warn' : 'idle'}>{ev.type}</Status></td>
+                      <td>{ev.reason}</td>
+                      <td className="mono subtle">{shortObject(ev.object)}</td>
+                      <td className="subtle" title={ev.message}>{eventText(ev)}</td>
+                    </tr>
+                  ))}
+                  {d.events.length === 0 && <EmptyRow colSpan={5}>최근 이벤트가 없습니다.</EmptyRow>}
+                </tbody>
+              </table>
+            </div>
+          </Box>
         </div>
-      </Section>
+      </div>
     </>
   );
 }

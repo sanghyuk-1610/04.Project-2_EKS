@@ -1,11 +1,14 @@
 package com.hyuk.demo.service;
 
 import io.fabric8.kubernetes.api.model.*;
+import io.fabric8.kubernetes.api.model.apps.Deployment;
+import io.fabric8.kubernetes.api.model.apps.StatefulSet;
 import io.fabric8.kubernetes.api.model.autoscaling.v2.HorizontalPodAutoscaler;
 import io.fabric8.kubernetes.api.model.autoscaling.v2.MetricSpec;
 import io.fabric8.kubernetes.api.model.autoscaling.v2.MetricStatus;
 import io.fabric8.kubernetes.api.model.metrics.v1beta1.PodMetrics;
 import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.VersionInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,8 +38,145 @@ public class K8sService {
     @Value("${app.k8s.namespace:app}")
     private String appNamespace;
 
+    // ESO ExternalSecret API 버전 (ESO 설치 버전에 맞춤)
+    @Value("${app.eso.api-version:external-secrets.io/v1}")
+    private String esoApiVersion;
+
     private boolean isLocal() {
         return "local".equals(appMode);
+    }
+
+    // ───── 클러스터 (EKS 버전) ─────
+    // /version 은 인증된 사용자 누구나 읽을 수 있어서 RBAC 추가가 필요 없음
+    public Map<String, Object> getClusterInfo() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (isLocal()) {
+            m.put("reachable", true);
+            m.put("version", MOCK_KUBELET);
+            m.put("mock", true);
+            return m;
+        }
+        try {
+            VersionInfo v = k8sClient.getKubernetesVersion();
+            m.put("reachable", true);
+            m.put("version", v.getGitVersion());
+        } catch (Exception e) {
+            log.error("K8s 버전 조회 실패: {}", e.getMessage());
+            m.put("reachable", false);
+            m.put("error", e.getMessage());
+        }
+        return m;
+    }
+
+    // ───── ExternalSecret (ESO가 Secrets Manager에서 가져온 Secret의 동기화 상태) ─────
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> getExternalSecrets() {
+        if (isLocal()) return mockExternalSecrets();
+        try {
+            return k8sClient.genericKubernetesResources(esoApiVersion, "ExternalSecret")
+                .inNamespace(appNamespace).list().getItems().stream().map(es -> {
+                    Map<String, Object> status = (Map<String, Object>) es.getAdditionalProperties().getOrDefault("status", Map.of());
+                    List<Map<String, Object>> conditions = (List<Map<String, Object>>) status.getOrDefault("conditions", List.of());
+                    Map<String, Object> ready = conditions.stream()
+                        .filter(c -> "Ready".equals(c.get("type"))).findFirst().orElse(Map.of());
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("name", es.getMetadata().getName());
+                    m.put("ready", "True".equals(ready.get("status")));
+                    m.put("reason", ready.get("reason"));
+                    m.put("refreshedAt", status.get("refreshTime"));
+                    return m;
+                })
+                .sorted(Comparator.comparing(m -> String.valueOf(m.get("name"))))
+                .collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("ExternalSecret 조회 실패: {}", e.getMessage());
+            return mockExternalSecrets();
+        }
+    }
+
+    // ───── 타임라인용 워크로드 상태 (frontend, backend, redis) ─────
+    // ok 정상, warn 주의(Ready 아닌 Pod), bad 장애(CrashLoop 등 또는 Ready 0), busy 진행 중(새 Pod 시작, Rolling Update)
+    // 조회에 실패하면 빈 Map -> 타임라인 그 칸은 "기록 없음"
+    public Map<String, String> workloadStates() {
+        Map<String, String> m = new LinkedHashMap<>();
+        if (isLocal()) {
+            List<Map<String, Object>> pods = mockPods();
+            for (String app : List.of("frontend", "backend", "redis")) {
+                boolean allReady = pods.stream().filter(p -> app.equals(p.get("app"))).allMatch(p -> "1/1".equals(p.get("ready")));
+                m.put(app, allReady ? "ok" : "warn");
+            }
+            return m;
+        }
+        try {
+            List<Pod> pods = k8sClient.pods().inNamespace(appNamespace).list().getItems();
+            Map<String, Deployment> deployments = k8sClient.apps().deployments().inNamespace(appNamespace).list().getItems()
+                .stream().collect(Collectors.toMap(d -> d.getMetadata().getName(), d -> d, (a, b) -> a));
+            Map<String, StatefulSet> statefulSets = k8sClient.apps().statefulSets().inNamespace(appNamespace).list().getItems()
+                .stream().collect(Collectors.toMap(s -> s.getMetadata().getName(), s -> s, (a, b) -> a));
+            for (String app : List.of("frontend", "backend", "redis")) {
+                m.put(app, laneState(app, pods, deployments.get(app), statefulSets.get(app)));
+            }
+        } catch (Exception e) {
+            log.warn("워크로드 상태 조회 실패: {}", e.getMessage());
+        }
+        return m;
+    }
+
+    private enum PodHealth { READY, STARTING, UNHEALTHY, FAILING }
+
+    private static final Set<String> FAILING_REASONS = Set.of(
+        "CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError",
+        "CreateContainerError", "InvalidImageName", "RunContainerError", "OOMKilled", "Error");
+
+    private String laneState(String app, List<Pod> pods, Deployment dep, StatefulSet sts) {
+        boolean failing = false, unhealthy = false, starting = false;
+        int ready = 0;
+        for (Pod pod : pods) {
+            if (pod.getMetadata().getDeletionTimestamp() != null) continue;
+            Map<String, String> labels = Optional.ofNullable(pod.getMetadata().getLabels()).orElse(Map.of());
+            if (!app.equals(appLabel(labels, pod.getMetadata().getName()))) continue;
+            switch (podHealth(pod)) {
+                case READY -> ready++;
+                case STARTING -> starting = true;
+                case UNHEALTHY -> unhealthy = true;
+                case FAILING -> failing = true;
+            }
+        }
+        if (failing) return "bad";
+        if (unhealthy) return "warn";
+        if (starting || rolling(dep) || rolling(sts)) return "busy";
+        return ready == 0 ? "bad" : "ok";
+    }
+
+    // 컨테이너 started 값으로 "아직 뜨는 중"과 "떠 있는데 Readiness 실패"를 구분
+    private PodHealth podHealth(Pod pod) {
+        List<ContainerStatus> statuses = Optional.ofNullable(pod.getStatus().getContainerStatuses()).orElse(List.of());
+        for (ContainerStatus s : statuses) {
+            ContainerState state = s.getState();
+            if (state == null) continue;
+            if (state.getWaiting() != null && FAILING_REASONS.contains(state.getWaiting().getReason())) return PodHealth.FAILING;
+            if (state.getTerminated() != null && FAILING_REASONS.contains(state.getTerminated().getReason())) return PodHealth.FAILING;
+        }
+        if ("Pending".equals(pod.getStatus().getPhase()) || statuses.isEmpty()) return PodHealth.STARTING;
+        if (statuses.stream().allMatch(s -> Boolean.TRUE.equals(s.getReady()))) return PodHealth.READY;
+        if (statuses.stream().anyMatch(s -> !Boolean.TRUE.equals(s.getStarted()))) return PodHealth.STARTING;
+        return PodHealth.UNHEALTHY;
+    }
+
+    // 새 ReplicaSet으로 교체 중이면 Rolling Update
+    private boolean rolling(Deployment dep) {
+        if (dep == null || dep.getStatus() == null) return false;
+        int spec = Optional.ofNullable(dep.getSpec().getReplicas()).orElse(1);
+        int updated = Optional.ofNullable(dep.getStatus().getUpdatedReplicas()).orElse(0);
+        int total = Optional.ofNullable(dep.getStatus().getReplicas()).orElse(0);
+        return updated < spec || total > updated;
+    }
+
+    private boolean rolling(StatefulSet sts) {
+        if (sts == null || sts.getStatus() == null) return false;
+        String current = sts.getStatus().getCurrentRevision();
+        String update = sts.getStatus().getUpdateRevision();
+        return current != null && update != null && !current.equals(update);
     }
 
     // ───── Node ─────
@@ -139,8 +279,22 @@ public class K8sService {
         m.put("podIP", pod.getStatus().getPodIP());
         m.put("nodeName", pod.getSpec().getNodeName());
         m.put("image", pod.getSpec().getContainers().get(0).getImage());
+        m.put("targetHealth", targetHealth(pod));
         m.put("createdAt", pod.getMetadata().getCreationTimestamp());
         return m;
+    }
+
+    // ALB 대상 상태 : LBC가 넣은 readiness gate(target-health.elbv2.k8s.aws/...) 조건 값
+    // gate가 없으면 null (ALB 대상이 아닌 Pod, 예: redis)
+    private String targetHealth(Pod pod) {
+        List<PodReadinessGate> gates = Optional.ofNullable(pod.getSpec().getReadinessGates()).orElse(List.of());
+        List<String> types = gates.stream().map(PodReadinessGate::getConditionType)
+            .filter(t -> t != null && t.startsWith("target-health.elbv2.k8s.aws/")).toList();
+        if (types.isEmpty()) return null;
+        List<PodCondition> conditions = Optional.ofNullable(pod.getStatus().getConditions()).orElse(List.of());
+        boolean healthy = types.stream().allMatch(t ->
+            conditions.stream().anyMatch(c -> t.equals(c.getType()) && "True".equals(c.getStatus())));
+        return healthy ? "healthy" : "unhealthy";
     }
 
     private String appLabel(Map<String, String> labels, String podName) {
@@ -272,7 +426,7 @@ public class K8sService {
 
     // ───── Event (Self-Healing, Probe 테스트 확인용) ─────
     public List<Map<String, Object>> getEvents(String namespace, int limit) {
-        if (isLocal()) return mockEvents();
+        if (isLocal()) return mockEvents().stream().limit(limit).collect(Collectors.toList());
         try {
             return k8sClient.v1().events().inNamespace(namespace).list().getItems().stream()
                 .sorted(Comparator.comparing(
@@ -295,7 +449,7 @@ public class K8sService {
                 }).collect(Collectors.toList());
         } catch (Exception e) {
             log.error("Event 조회 실패: {}", e.getMessage());
-            return mockEvents();
+            return mockEvents().stream().limit(limit).collect(Collectors.toList());
         }
     }
 
@@ -412,8 +566,9 @@ public class K8sService {
         for (int i = 0; i < replicas; i++) {
             MockNode node = defaults.get(i % defaults.size());
             String podCreated = i < MOCK_MIN_REPLICAS ? created : OffsetDateTime.now().minusSeconds(30L * (replicas - i)).toString();
-            // Readiness 실패 모드면 첫 backend Pod를 0/1 로 표시 (Service Endpoint에서 빠지는 상태)
-            boolean ready = !(i == 0 && loadTestService.isReadinessFailMode());
+            // Probe 실패 모드면 두 번째 backend Pod(p8r6t)를 0/1 로 표시 (Service Endpoint, ALB 대상에서 빠지는 상태)
+            boolean failing = loadTestService.isReadinessFailMode() || loadTestService.isLivenessFailMode();
+            boolean ready = !(i == 1 && failing);
             pods.add(mockPod("backend-7b9f6c5d8-" + BACKEND_SUFFIX[i], "backend", node, 200 + i * 7, podCreated, ready));
         }
 
@@ -435,9 +590,23 @@ public class K8sService {
         m.put("podIP", ip[0] + "." + ip[1] + "." + ip[2] + "." + (hostOctet % 250 + 3));
         m.put("nodeName", node.name());
         m.put("image", "123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/" + ("redis".equals(app) ? "redis:7-alpine" : app + ":a1b2c3d"));
+        m.put("targetHealth", "redis".equals(app) ? null : ready ? "healthy" : "unhealthy");
         m.put("createdAt", created);
         m.put("mock", true);
         return m;
+    }
+
+    private List<Map<String, Object>> mockExternalSecrets() {
+        String refreshed = OffsetDateTime.now().minusMinutes(12).toString();
+        return List.of("db-secret", "github-secret", "redis-secret").stream().map(name -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", name);
+            m.put("ready", true);
+            m.put("reason", "SecretSynced");
+            m.put("refreshedAt", refreshed);
+            m.put("mock", true);
+            return m;
+        }).collect(Collectors.toList());
     }
 
     private Map<String, Object> mockHpa() {
@@ -480,24 +649,26 @@ public class K8sService {
         return m;
     }
 
+    // 시각은 MockScenario(타임라인 예시 기록)와 같은 흐름 : 자가 복구 -> 부하 확장 -> 축소 -> Readiness 실패
     private List<Map<String, Object>> mockEvents() {
         List<Map<String, Object>> list = new ArrayList<>();
-        OffsetDateTime now = OffsetDateTime.now();
-        String[][] data = {
-            {"Normal",  "Scheduled",        "Pod/backend-7b9f6c5d8-h4n2s",  "Successfully assigned app/backend-7b9f6c5d8-h4n2s to ip-10-0-18-77.ap-northeast-2.compute.internal"},
-            {"Normal",  "Pulled",           "Pod/backend-7b9f6c5d8-h4n2s",  "Container image \"123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/backend:a1b2c3d\" already present on machine"},
-            {"Normal",  "Started",          "Pod/backend-7b9f6c5d8-h4n2s",  "Started container backend"},
-            {"Normal",  "SuccessfulCreate", "ReplicaSet/backend-7b9f6c5d8", "Created pod: backend-7b9f6c5d8-h4n2s"},
-            {"Warning", "Unhealthy",        "Pod/backend-7b9f6c5d8-p8r6t",  "Readiness probe failed: HTTP probe failed with statuscode: 503"},
-            {"Normal",  "SuccessfulRescale", "HorizontalPodAutoscaler/backend", "New size: 2; reason: All metrics below target"},
+        Object[][] data = {
+            {MockScenario.READINESS_FAILED + 20_000, "Warning", "Unhealthy", "Pod/backend-7b9f6c5d8-p8r6t", "Readiness probe failed: HTTP probe failed with statuscode: 503"},
+            {MockScenario.SCALED_DOWN, "Normal", "SuccessfulRescale", "HorizontalPodAutoscaler/backend", "New size: 2; reason: All metrics below target"},
+            {MockScenario.NODE_ADDED + 30_000, "Normal", "Scheduled", "Pod/backend-7b9f6c5d8-b9w4c", "Successfully assigned app/backend-7b9f6c5d8-b9w4c to ip-10-0-33-58.ap-northeast-2.compute.internal"},
+            {MockScenario.NODE_ADDED - 20_000, "Normal", "Nominated", "Pod/backend-7b9f6c5d8-b9w4c", "Pod should schedule on: nodeclaim/default-7xk2q"},
+            {MockScenario.LOAD_STARTED + 15_000, "Normal", "SuccessfulRescale", "HorizontalPodAutoscaler/backend", "New size: 4; reason: cpu resource utilization (percentage of request) above target"},
+            {MockScenario.POD_DELETED + 6_000, "Normal", "Started", "Pod/backend-7b9f6c5d8-h4n2s", "Started container backend"},
+            {MockScenario.POD_DELETED + 1_000, "Normal", "SuccessfulCreate", "ReplicaSet/backend-7b9f6c5d8", "Created pod: backend-7b9f6c5d8-h4n2s"},
+            {MockScenario.POD_DELETED, "Normal", "Killing", "Pod/backend-7b9f6c5d8-x2k7m", "Stopping container backend"},
         };
-        for (int i = 0; i < data.length; i++) {
+        for (Object[] row : data) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("type", data[i][0]);
-            m.put("reason", data[i][1]);
-            m.put("object", data[i][2]);
-            m.put("message", data[i][3]);
-            m.put("timestamp", now.minusSeconds(40L * i).toString());
+            m.put("type", row[1]);
+            m.put("reason", row[2]);
+            m.put("object", row[3]);
+            m.put("message", row[4]);
+            m.put("timestamp", MockScenario.iso((Long) row[0]));
             m.put("count", 1);
             m.put("mock", true);
             list.add(m);

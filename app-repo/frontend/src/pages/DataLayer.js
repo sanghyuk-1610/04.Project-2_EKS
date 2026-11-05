@@ -3,7 +3,7 @@ import {
   clearProductCache, createBulkOrders, createOrder, errorMessage, getCacheInfo, getOrders, getProductsCached,
   getProductsFromDb, getVisitorStats, getVisitors,
 } from '../api';
-import { ActionButton, Bar, EmptyRow, KeyValue, Notice, PageHead, Section, Status } from '../components/ui';
+import { ActionButton, Bar, Box, EmptyRow, KeyValue, Notice, SheetHead, Status } from '../components/ui';
 import usePolling from '../hooks/usePolling';
 import { dateTime, formatNumber } from '../lib/format';
 
@@ -93,7 +93,8 @@ export default function DataLayer() {
 
   return (
     <>
-      <PageHead
+      <SheetHead
+        code="D-01"
         title="데이터"
         lead="RDS MySQL에 직접 쓰고 읽어 보고, Redis 캐시가 있을 때와 없을 때 응답 시간을 비교합니다."
         updatedAt={updatedAt}
@@ -102,19 +103,20 @@ export default function DataLayer() {
         interval={INTERVAL}
       />
 
-      <Section
-        id="rds"
-        title="RDS MySQL"
-        desc="주문 테이블에 쓰고 읽어서 RDS 응답 시간을 봅니다. 1,000건 쓰기는 한 트랜잭션으로 넣습니다."
-        actions={
-          <>
-            <ActionButton variant="primary" busy={busy.write} onClick={write}>주문 1건 쓰기</ActionButton>
-            <ActionButton busy={busy.read} onClick={read}>주문 조회</ActionButton>
-            <ActionButton busy={busy.bulk} busyLabel="쓰는 중" onClick={bulk}>1,000건 쓰기</ActionButton>
-          </>
-        }
-      >
-        <div className="panel">
+      <div className="stack">
+        <Box
+          id="rds"
+          title="RDS MySQL"
+          desc="주문 테이블에 쓰고 읽어서 RDS 응답 시간을 봅니다. 1,000건 쓰기는 한 트랜잭션으로 넣습니다."
+          actions={
+            <>
+              <ActionButton variant="primary" size="sm" busy={busy.write} onClick={write}>주문 1건 쓰기</ActionButton>
+              <ActionButton size="sm" busy={busy.read} onClick={read}>주문 조회</ActionButton>
+              <ActionButton size="sm" busy={busy.bulk} busyLabel="쓰는 중" onClick={bulk}>1,000건 쓰기</ActionButton>
+            </>
+          }
+          flush
+        >
           <div className="split">
             <div className="table-wrap">
               <table className="table">
@@ -132,7 +134,7 @@ export default function DataLayer() {
                 </tbody>
               </table>
             </div>
-            <div className="panel-body">
+            <div className="box-body">
               <KeyValue items={[
                 ['전체 주문', `${formatNumber(orders.length)}건`],
                 ['마지막 1건 쓰기', last.write != null ? `${last.write}ms` : '아직 없음'],
@@ -143,24 +145,23 @@ export default function DataLayer() {
               <Notice result={result.write || result.read || result.bulk} />
             </div>
           </div>
-        </div>
-      </Section>
+        </Box>
 
-      <Section
-        id="cache"
-        title="Redis 캐시"
-        desc="같은 상품 목록을 DB에서 바로 읽을 때와 캐시로 읽을 때를 비교합니다. 캐시가 비어 있으면 첫 조회는 MISS로 DB를 읽고, 결과를 10분 동안 저장합니다."
-        actions={
-          <>
-            <ActionButton busy={busy.db} onClick={readDb}>DB에서 바로 읽기</ActionButton>
-            <ActionButton variant="primary" busy={busy.cache} onClick={readCache}>캐시로 읽기</ActionButton>
-            <ActionButton busy={busy.clear} onClick={clearCache}>캐시 비우기</ActionButton>
-          </>
-        }
-      >
-        <div className="panel">
+        <Box
+          id="cache"
+          title="Redis 캐시"
+          desc="같은 상품 목록을 DB에서 바로 읽을 때와 캐시로 읽을 때를 비교합니다. 캐시가 비어 있으면 첫 조회는 MISS로 DB를 읽고, 결과를 10분 동안 저장합니다."
+          actions={
+            <>
+              <ActionButton size="sm" busy={busy.db} onClick={readDb}>DB에서 바로 읽기</ActionButton>
+              <ActionButton variant="primary" size="sm" busy={busy.cache} onClick={readCache}>캐시로 읽기</ActionButton>
+              <ActionButton size="sm" busy={busy.clear} onClick={clearCache}>캐시 비우기</ActionButton>
+            </>
+          }
+          flush
+        >
           <div className="split">
-            <div className="panel-body">
+            <div className="box-body">
               <div className="chart-title">경로별 평균 응답 시간</div>
               <table className="table" style={{ marginBottom: 18 }}>
                 <tbody>
@@ -192,7 +193,7 @@ export default function DataLayer() {
                 </tbody>
               </table>
             </div>
-            <div className="panel-body">
+            <div className="box-body">
               <KeyValue items={[
                 ['캐시 키', <span className="mono">{cache?.key || 'products::all'}</span>],
                 ['상태', cache ? <Status tone={cache.cached ? 'ok' : 'idle'}>{cache.cached ? '저장됨' : '비어 있음'}</Status> : null],
@@ -203,15 +204,9 @@ export default function DataLayer() {
               <Notice result={result.db || result.cache || result.clear} />
             </div>
           </div>
-        </div>
-      </Section>
+        </Box>
 
-      <Section
-        id="visitors"
-        title="방문 기록"
-        desc="입장할 때 남긴 이름과 방문 목적입니다. RDS visitors 테이블에 저장됩니다."
-      >
-        <div className="panel">
+        <Box id="visitors" title="방문 기록" desc="입장할 때 남긴 이름과 방문 목적입니다. RDS visitors 테이블에 저장됩니다." flush>
           <div className="split">
             <div className="table-wrap">
               <table className="table">
@@ -228,7 +223,7 @@ export default function DataLayer() {
                 </tbody>
               </table>
             </div>
-            <div className="panel-body">
+            <div className="box-body">
               <div className="chart-title">방문 목적</div>
               <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
                 {stats ? `전체 ${formatNumber(stats.total)}명, 오늘 ${formatNumber(stats.today)}명` : '불러오는 중'}
@@ -247,8 +242,8 @@ export default function DataLayer() {
               </table>
             </div>
           </div>
-        </div>
-      </Section>
+        </Box>
+      </div>
     </>
   );
 }

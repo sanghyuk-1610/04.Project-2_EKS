@@ -132,6 +132,32 @@ class ProductController {
 class InfraController {
     private final K8sService k8sService;
     private final LoadTestService loadTestService;
+    private final TimelineService timelineService;
+    private final DependencyService dependencyService;
+
+    // 쿠버네티스 페이지 "최근 30분" (10초 간격 상태, 사건)
+    @GetMapping("/timeline")
+    public ResponseEntity<Map<String, Object>> timeline() {
+        return ResponseEntity.ok(timelineService.timeline());
+    }
+
+    // EKS 버전, API 응답 여부
+    @GetMapping("/cluster")
+    public ResponseEntity<Map<String, Object>> cluster() {
+        return ResponseEntity.ok(k8sService.getClusterInfo());
+    }
+
+    // ESO ExternalSecret 동기화 상태
+    @GetMapping("/secrets")
+    public ResponseEntity<List<Map<String, Object>>> secrets() {
+        return ResponseEntity.ok(k8sService.getExternalSecrets());
+    }
+
+    // RDS, Redis 연결 확인
+    @GetMapping("/dependencies")
+    public ResponseEntity<Map<String, Object>> dependencies() {
+        return ResponseEntity.ok(dependencyService.check());
+    }
 
     @GetMapping("/nodes")
     public ResponseEntity<List<Map<String, Object>>> getNodes() {
@@ -153,7 +179,9 @@ class InfraController {
     @PostMapping("/pods/delete")
     public ResponseEntity<Map<String, Object>> deletePod(@RequestBody Map<String, String> body) {
         try {
-            return ResponseEntity.ok(k8sService.deletePod(body.get("namespace"), body.get("podName")));
+            Map<String, Object> result = k8sService.deletePod(body.get("namespace"), body.get("podName"));
+            timelineService.record("action", "Pod 삭제", shortPod(body.get("podName")));
+            return ResponseEntity.ok(result);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -161,21 +189,34 @@ class InfraController {
         }
     }
 
+    // 모든 backend Pod에 부하 (Redis로 공유, 정해진 시간 뒤 자동 중지)
     @PostMapping("/load/start")
-    public ResponseEntity<Map<String, String>> startLoad() {
-        loadTestService.startLoad();
-        return ResponseEntity.ok(Map.of("message", "CPU 부하 시작. HPA 스케일 아웃을 관찰하세요."));
+    public ResponseEntity<Map<String, Object>> startLoad() {
+        boolean already = loadTestService.isLoadRunning();
+        long endsAt = loadTestService.startLoad();
+        int minutes = loadTestService.getLoadSeconds() / 60;
+        if (!already) timelineService.record("action", "부하 시작", "backend 전체, " + minutes + "분");
+        return ResponseEntity.ok(Map.of(
+            "message", "모든 backend Pod에 CPU 부하를 겁니다. " + minutes + "분 뒤 자동으로 멈춥니다.",
+            "endsAt", endsAt));
     }
 
     @PostMapping("/load/stop")
     public ResponseEntity<Map<String, String>> stopLoad() {
+        boolean running = loadTestService.isLoadRunning();
         loadTestService.stopLoad();
-        return ResponseEntity.ok(Map.of("message", "CPU 부하 중단. Scale Down은 5분 후 시작됩니다."));
+        if (running) timelineService.record("action", "부하 중지", "대시보드에서 중지");
+        return ResponseEntity.ok(Map.of("message", "부하를 멈췄습니다. Pod는 HPA 안정화 시간(5분)이 지난 뒤 줄어듭니다."));
     }
 
     @GetMapping("/load/status")
     public ResponseEntity<Map<String, Object>> loadStatus() {
-        return ResponseEntity.ok(Map.of("running", loadTestService.isLoadRunning()));
+        boolean running = loadTestService.isLoadRunning();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("running", running);
+        m.put("endsAt", running ? loadTestService.getLoadEndsAt() : null);
+        m.put("durationSeconds", loadTestService.getLoadSeconds());
+        return ResponseEntity.ok(m);
     }
 
     @GetMapping("/deployments")
@@ -195,6 +236,12 @@ class InfraController {
     public ResponseEntity<List<Map<String, Object>>> getPodMetrics(
             @RequestParam(defaultValue = "app") String namespace) {
         return ResponseEntity.ok(k8sService.getPodMetrics(namespace));
+    }
+
+    // backend-7b9f6c5d8-h4n2s -> backend-h4n2s (사건 기록용)
+    static String shortPod(String name) {
+        if (name == null) return "";
+        return name.replaceFirst("^(.*)-[a-z0-9]{8,10}-([a-z0-9]{5})$", "$1-$2");
     }
 }
 
@@ -235,37 +282,53 @@ class SystemController {
 @RequiredArgsConstructor
 class ProbeTestController {
     private final LoadTestService loadTestService;
+    private final TimelineService timelineService;
+
+    // 요청을 받은 Pod 이름 (Probe 실패는 이 Pod 하나에만 적용)
+    private static String self() {
+        try {
+            return InfraController.shortPod(java.net.InetAddress.getLocalHost().getHostName());
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
 
     @PostMapping("/liveness/fail")
     public ResponseEntity<Map<String, String>> livenessFail() {
         loadTestService.setLivenessFail(true);
-        return ResponseEntity.ok(Map.of("message", "Liveness 실패 모드 ON. K8s가 Pod를 재시작합니다."));
+        timelineService.record("action", "Liveness 실패", self());
+        return ResponseEntity.ok(Map.of("message", self() + " 의 Liveness를 실패로 바꿨습니다. kubelet이 컨테이너를 재시작합니다."));
     }
 
     @PostMapping("/liveness/pass")
     public ResponseEntity<Map<String, String>> livenessPass() {
         loadTestService.setLivenessFail(false);
-        return ResponseEntity.ok(Map.of("message", "Liveness 정상 모드 복구"));
+        return ResponseEntity.ok(Map.of("message", self() + " 의 Liveness를 정상으로 되돌렸습니다."));
     }
 
     @PostMapping("/readiness/fail")
     public ResponseEntity<Map<String, String>> readinessFail() {
         loadTestService.setReadinessFail(true);
-        return ResponseEntity.ok(Map.of("message", "Readiness 실패 모드 ON. Endpoint에서 제거됩니다."));
+        int seconds = loadTestService.getReadinessFailSeconds();
+        timelineService.record("action", "Readiness 실패", self() + ", " + seconds + "초");
+        return ResponseEntity.ok(Map.of("message",
+            self() + " 가 " + seconds + "초 동안 Readiness에 실패합니다. ALB 대상에서 빠졌다가 자동으로 돌아옵니다."));
     }
 
     @PostMapping("/readiness/pass")
     public ResponseEntity<Map<String, String>> readinessPass() {
         loadTestService.setReadinessFail(false);
-        return ResponseEntity.ok(Map.of("message", "Readiness 정상 모드 복구"));
+        return ResponseEntity.ok(Map.of("message", self() + " 의 Readiness를 정상으로 되돌렸습니다."));
     }
 
     @GetMapping("/status")
     public ResponseEntity<Map<String, Object>> status() {
-        return ResponseEntity.ok(Map.of(
-            "livenessFailMode", loadTestService.isLivenessFailMode(),
-            "readinessFailMode", loadTestService.isReadinessFailMode()
-        ));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("pod", self());
+        m.put("livenessFailMode", loadTestService.isLivenessFailMode());
+        m.put("readinessFailMode", loadTestService.isReadinessFailMode());
+        m.put("readinessFailSeconds", loadTestService.getReadinessFailSeconds());
+        return ResponseEntity.ok(m);
     }
 }
 
@@ -275,6 +338,7 @@ class ProbeTestController {
 @RequiredArgsConstructor
 class PipelineController {
     private final PipelineService pipelineService;
+    private final TimelineService timelineService;
 
     // CI 도구와 무관한 경로 (/ci) -> CI 도구가 바뀌어도 Frontend 수정 없음
     @GetMapping("/ci")
@@ -285,7 +349,9 @@ class PipelineController {
     @PostMapping("/ci/trigger")
     public ResponseEntity<Map<String, Object>> triggerCi() {
         try {
-            return ResponseEntity.ok(pipelineService.triggerCi());
+            Map<String, Object> result = pipelineService.triggerCi();
+            timelineService.record("action", "워크플로 실행 요청", "workflow_dispatch");
+            return ResponseEntity.ok(result);
         } catch (PipelineException e) {
             return ResponseEntity.status(502).body(Map.of("error", e.getMessage()));
         }
@@ -299,7 +365,9 @@ class PipelineController {
     @PostMapping("/argocd/sync")
     public ResponseEntity<Map<String, Object>> triggerArgoCD() {
         try {
-            return ResponseEntity.ok(pipelineService.triggerArgoCDSync());
+            Map<String, Object> result = pipelineService.triggerArgoCDSync();
+            timelineService.record("action", "ArgoCD Sync 요청", "Application operation patch");
+            return ResponseEntity.ok(result);
         } catch (PipelineException e) {
             return ResponseEntity.status(502).body(Map.of("error", e.getMessage()));
         }
