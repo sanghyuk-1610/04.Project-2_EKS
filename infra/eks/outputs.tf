@@ -1,0 +1,26 @@
+output "cluster_role_arn" {
+  value = aws_iam_role.cluster.arn
+}
+
+output "node_role_arn" {
+  description = "노드그룹 node_role_arn, Karpenter Access Entry"
+  value       = aws_iam_role.node.arn
+}
+
+output "node_role_name" {
+  description = "Karpenter EC2NodeClass spec.role (config-repo)"
+  value       = aws_iam_role.node.name
+}
+
+output "cluster_name" {
+  value = aws_eks_cluster.this.name
+}
+
+output "cluster_endpoint" {
+  value = aws_eks_cluster.this.endpoint
+}
+
+output "cluster_security_group_id" {
+  description = "EKS가 만든 Cluster SG. RDS Inbound 3306 허용에 사용"
+  value       = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+}
