@@ -4,10 +4,12 @@ locals {
     pod_identity_agent = "v1.4.1-eksbuild.3"
     vpc_cni            = "v1.22.4-eksbuild.10"
     kube_proxy         = "v1.36.0-eksbuild.60"
+    coredns            = "v1.14.7-eksbuild.35"
+    ebs_csi            = "v1.67.2-eksbuild.1"
   }
 }
 
-# node에서 pod에 iam 자격증 전달 하는 daemonset
+# node에서 pod에 iam 자격증명 전달하는 DaemonSet
 resource "aws_eks_addon" "pod_identity_agent" {
   cluster_name  = aws_eks_cluster.this.name
   addon_name    = "eks-pod-identity-agent"
@@ -33,4 +35,37 @@ resource "aws_eks_addon" "kube_proxy" {
   cluster_name  = aws_eks_cluster.this.name
   addon_name    = "kube-proxy"
   addon_version = local.addon_versions.kube_proxy
+}
+
+# Cluster DNS
+resource "aws_eks_addon" "coredns" {
+  cluster_name  = aws_eks_cluster.this.name
+  addon_name    = "coredns"
+  addon_version = local.addon_versions.coredns
+
+  configuration_values = jsonencode({
+    nodeSelector = { role = "system" }
+  })
+
+  depends_on = [aws_eks_node_group.system]
+}
+
+# EBS 볼륨 생성 및 연결
+resource "aws_eks_addon" "ebs_csi" {
+  cluster_name  = aws_eks_cluster.this.name
+  addon_name    = "aws-ebs-csi-driver"
+  addon_version = local.addon_versions.ebs_csi
+
+  pod_identity_association {
+    role_arn        = module.pod_identity_ebs_csi.role_arn
+    service_account = "ebs-csi-controller-sa"
+  }
+
+  configuration_values = jsonencode({
+    controller = {
+      nodeSelector = { role = "system" }
+    }
+  })
+
+  depends_on = [aws_eks_node_group.system]
 }

@@ -3,7 +3,7 @@ output "cluster_role_arn" {
 }
 
 output "node_role_arn" {
-  description = "노드그룹 node_role_arn, Karpenter Access Entry"
+  description = "노드그룹 node_role_arn, Karpenter Role의 iam:PassRole 대상"
   value       = aws_iam_role.node.arn
 }
 
@@ -23,4 +23,9 @@ output "cluster_endpoint" {
 output "cluster_security_group_id" {
   description = "EKS가 만든 Cluster SG. RDS Inbound 3306 허용에 사용"
   value       = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+}
+
+output "cluster_certificate_authority_data" {
+  description = "platform 레이어 kubernetes/helm provider"
+  value       = aws_eks_cluster.this.certificate_authority[0].data
 }
