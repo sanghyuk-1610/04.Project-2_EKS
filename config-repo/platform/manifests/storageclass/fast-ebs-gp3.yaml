@@ -10,3 +10,4 @@ parameters:
   encrypted: "true"
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
