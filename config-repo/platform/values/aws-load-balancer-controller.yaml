@@ -1,0 +1,17 @@
+clusterName: hyuk-eks
+region: ap-northeast-2
+vpcTags:
+  Name: hyuk-eks-vpc
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+nodeSelector:
+  role: system
+
+tolerations:
+  - key: CriticalAddonsOnly
+    operator: Exists

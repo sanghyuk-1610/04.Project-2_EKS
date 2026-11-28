@@ -1,0 +1,31 @@
+provider:
+  name: aws
+
+env:
+  - name: AWS_DEFAULT_REGION
+    value: ap-northeast-2
+
+sources:
+  - service
+  - ingress
+
+domainFilters:
+  - hyuk-1610.com
+
+policy: sync
+registry: txt
+txtOwnerId: hyuk-eks
+
+extraArgs:
+  aws-zone-type: public
+
+serviceAccount:
+  create: true
+  name: external-dns
+
+nodeSelector:
+  role: system
+
+tolerations:
+  - key: CriticalAddonsOnly
+    operator: Exists
