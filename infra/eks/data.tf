@@ -17,3 +17,11 @@ data "terraform_remote_state" "global" {
     region = "ap-northeast-2"
   }
 }
+
+# karpenter IAM 정책 ARN에 넣을 계정 ID, Region
+data "aws_caller_identity" "current" {
+
+}
+data "aws_region" "current" {
+
+}

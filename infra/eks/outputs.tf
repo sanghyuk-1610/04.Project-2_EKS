@@ -29,3 +29,8 @@ output "cluster_certificate_authority_data" {
   description = "platform 레이어 kubernetes/helm provider"
   value       = aws_eks_cluster.this.certificate_authority[0].data
 }
+
+output "karpenter_queue_name" {
+  description = "Karpenter Helm values settings.interruptionQueue (config-repo)"
+  value       = aws_sqs_queue.karpenter.name
+}

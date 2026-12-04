@@ -1,0 +1,25 @@
+settings:
+  clusterName: hyuk-eks
+  interruptionQueue: hyuk-eks-karpenter
+
+serviceAccount:
+  create: true
+  name: karpenter
+
+nodeSelector:
+  role: system
+
+tolerations:
+  - key: CriticalAddonsOnly
+    operator: Exists
+
+controller:
+  env:
+    - name: AWS_REGION
+      value: ap-northeast-2
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
