@@ -65,6 +65,11 @@ resource "aws_eks_addon" "ebs_csi" {
     controller = {
       nodeSelector = { role = "system" }
     }
+    # node DaemonSet은 모든 노드에 있어야 볼륨을 붙임 (Karpenter stateful taint 포함)
+    # 차트 기본값도 true지만 01-3 2-D(DaemonSet은 모든 taint 허용)를 코드로 고정
+    node = {
+      tolerateAllTaints = true
+    }
   })
 
   depends_on = [aws_eks_node_group.system]

@@ -1,0 +1,30 @@
+# 03-5 테스트 Ingress : LBC가 ALB를 만들고, external-dns가 test.hyuk-1610.com 레코드를 만드는지 확인
+# 인증서는 LBC가 host 이름으로 ACM에서 찾음 (*.hyuk-1610.com)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: test
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/group.name: hyuk-public
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/healthcheck-path: /
+spec:
+  ingressClassName: alb
+  tls:
+    - hosts:
+        - test.hyuk-1610.com
+  rules:
+    - host: test.hyuk-1610.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

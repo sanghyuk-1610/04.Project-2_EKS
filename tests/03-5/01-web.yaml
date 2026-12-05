@@ -1,0 +1,61 @@
+# 03-5 테스트 Pod : Karpenter default 풀에 노드가 생기는지, Service -> Pod 연결 확인
+# ArgoCD가 읽지 않는 폴더 (config-repo 밖). kubectl apply 로 넣고 확인 후 delete
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: test
+  labels:
+    # ALB 대상이 healthy가 돼야 Pod가 Ready (01-4 D 무중단 처리와 같은 설정)
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: test
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # Docker Hub 대신 ECR Public (NAT 공인 IP 하나를 같이 써서 Docker Hub pull 제한에 걸리기 쉬움)
+      containers:
+        - name: nginx
+          image: public.ecr.aws/nginx/nginx:1.31.7-alpine
+          ports:
+            - containerPort: 80
+          # Karpenter는 requests를 보고 노드 크기를 정함. 없으면 Pending이 안 생겨서 노드도 안 늘어남
+          resources:
+            requests:
+              cpu: 500m
+              memory: 256Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: web
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: test
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80

@@ -1,0 +1,45 @@
+# 03-4 확장 동작 확인 : stateful 풀 노드가 PVC(EBS)와 같은 AZ에 생기는지 (4장 Redis 리허설)
+# nodeSelector + toleration 둘 다 있어야 stateful 풀로 감
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: disk
+  namespace: test
+spec:
+  serviceName: disk
+  replicas: 1
+  selector:
+    matchLabels:
+      app: disk
+  template:
+    metadata:
+      labels:
+        app: disk
+    spec:
+      nodeSelector:
+        workload: stateful
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: stateful
+          effect: NoSchedule
+      containers:
+        - name: busybox
+          image: public.ecr.aws/docker/library/busybox:1.37
+          command: ["sh", "-c", "date >> /data/boot.log && sleep infinity"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  # StorageClass 이름 없음 -> 기본 fast-ebs-gp3 (03-3)
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
