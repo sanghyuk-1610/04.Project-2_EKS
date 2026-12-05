@@ -414,5 +414,6 @@ module "pod_identity_karpenter" {
   namespace       = "kube-system"
   service_account = "karpenter"
 
-  policy_json = data.aws_iam_policy_document.karpenter_controller.json
+  policy_json          = data.aws_iam_policy_document.karpenter_controller.json
+  attach_inline_policy = true
 }

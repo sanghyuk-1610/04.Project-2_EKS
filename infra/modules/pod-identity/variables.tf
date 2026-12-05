@@ -30,6 +30,12 @@ variable "policy_json" {
   default     = null
 }
 
+variable "attach_inline_policy" {
+  description = "policy_json을 인라인 정책으로 붙일지. policy_json이 apply 때 정해지는 값이어도 count를 plan 때 알 수 있게 따로 받음"
+  type        = bool
+  default     = false
+}
+
 variable "create_association" {
   description = "Pod Identity 연결 생성 여부. 애드온 안에서 연결하면 false"
   type        = bool

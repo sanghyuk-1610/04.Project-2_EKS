@@ -1,11 +1,11 @@
-# 1.36 기준 default 버전
+# 1.37 기준 default 버전
 locals {
   addon_versions = {
     pod_identity_agent = "v1.4.1-eksbuild.3"
     vpc_cni            = "v1.22.4-eksbuild.14"
-    kube_proxy         = "v1.36.0-eksbuild.65"
+    kube_proxy         = "v1.37.0-eksbuild.39"
     coredns            = "v1.14.7-eksbuild.35"
-    ebs_csi            = "v1.68.1-eksbuild.1"
+    ebs_csi            = "v1.69.0-eksbuild.1"
   }
 }
 

@@ -24,7 +24,8 @@ resource "aws_iam_role_policy_attachment" "managed" {
 
 # 인라인 정책
 resource "aws_iam_role_policy" "inline" {
-  count = var.policy_json == null ? 0 : 1
+  # policy_json 값이 apply 때 정해져도(큐, 클러스터 ARN 등) plan 때 개수를 알 수 있게 bool로 정함
+  count = var.attach_inline_policy ? 1 : 0
 
   name   = var.name
   role   = aws_iam_role.this.id

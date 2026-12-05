@@ -40,7 +40,8 @@ module "pod_identity_lbc" {
   namespace       = "kube-system"
   service_account = "aws-load-balancer-controller"
 
-  policy_json = file("${path.module}/policies/lbc_iam_policy.json")
+  policy_json          = file("${path.module}/policies/lbc_iam_policy.json")
+  attach_inline_policy = true
 }
 
 # external-dns
@@ -68,5 +69,6 @@ module "pod_identity_external_dns" {
   namespace       = "kube-system"
   service_account = "external-dns"
 
-  policy_json = data.aws_iam_policy_document.external_dns.json
+  policy_json          = data.aws_iam_policy_document.external_dns.json
+  attach_inline_policy = true
 }
