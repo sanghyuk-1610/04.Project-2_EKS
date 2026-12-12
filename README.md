@@ -42,11 +42,20 @@
 - AMI는 `al2023@v20261119`로 고정 → 새 AMI가 나올 때마다 노드가 저절로 교체되지 않게 하고, 업그레이드 때 직접 올림
 - Karpenter 컨트롤러는 시스템 노드에만 배치 → 자기가 띄운 노드를 정리하다 자기 자신이 내려가는 것 방지
 
+## 레포 구성
+
+| 디렉터리 | 내용 |
+|---|---|
+| `infra/` | Terraform 레이어 (아래 참고) |
+| `config-repo/platform/` | ArgoCD가 설치하는 플랫폼 구성 요소 (Application, Helm values, Karpenter NodePool, StorageClass) |
+| `app-repo/` | 데모 대시보드 앱 (React, Spring Boot). EKS 배포는 진행 중 |
+| `tests/` | Karpenter, Ingress, EBS 동작 확인용 매니페스트 |
+
 ## Terraform 레이어
 
 ```text
 infra/
-├── global/     # ECR, Route 53, ACM, GitHub OIDC, Spot 서비스 연결 역할   (무료 리소스, 유지)
+├── global/     # ECR, ACM, GitHub OIDC, Spot 서비스 연결 역할, Route 53 Hosted Zone 조회   (무료 리소스, 유지)
 ├── network/    # VPC 3 AZ, Public / Private 서브넷, NAT                  (VPC CNI Pod IP 소모 고려해 서브넷 재설계)
 ├── data/       # RDS MySQL, Secrets Manager, S3
 ├── eks/        # 클러스터, 애드온, 시스템 노드그룹, Pod Identity, Karpenter(IAM, SQS, EventBridge)

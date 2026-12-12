@@ -1,10 +1,12 @@
 # hyuk-eks 인프라 데모 대시보드
 
-kubeadm으로 운영하던 3-Tier 이커머스 서비스를 Amazon EKS로 옮긴 뒤, 클러스터의 동작(오토스케일링, 자가 복구, 캐시, 배포)을 화면에서 직접 실행하고 확인하는 웹 애플리케이션.
+kubeadm으로 운영하던 3-Tier 이커머스 서비스를 Amazon EKS로 옮기면서, 클러스터의 동작(오토스케일링, 자가 복구, 캐시, 배포)을 화면에서 직접 실행하고 확인하기 위한 웹 애플리케이션.
+
+> EKS 배포와 GitHub Actions 연동은 진행 중입니다. 아래 구성은 이관 목표 기준입니다.
 
 - **도메인** : `hyuk-1610.com` (ALB, ACM, external-dns)
 - **Swagger UI** : `/swagger-ui.html`
-- **Project1과 차이** : Jenkins -> GitHub Actions, MySQL StatefulSet -> RDS, NodePort -> ALB target type ip, kubeadm 노드 -> 시스템 노드그룹 + Karpenter
+- **Project1과 차이 (목표 구성)** : Jenkins -> GitHub Actions, MySQL StatefulSet -> RDS, NodePort -> ALB target type ip, kubeadm 노드 -> 시스템 노드그룹 + Karpenter
 
 ---
 
