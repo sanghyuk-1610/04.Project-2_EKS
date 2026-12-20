@@ -23,9 +23,28 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system
+  # 차트가 렌더링마다 webhook 인증서(CA)를 새로 만듦 -> 처음 들어간 한 쌍을 유지하고 다시 덮어쓰지 않음
+  # 없으면 재렌더링 직후 caBundle과 서버 인증서가 어긋나 Service 생성 webhook이 x509 에러로 실패 (2026-12-06)
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      name: aws-load-balancer-webhook
+      jqPathExpressions:
+        - .webhooks[].clientConfig.caBundle
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      name: aws-load-balancer-webhook
+      jqPathExpressions:
+        - .webhooks[].clientConfig.caBundle
+    - kind: Secret
+      name: aws-load-balancer-tls
+      namespace: kube-system
+      jsonPointers:
+        - /data
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true

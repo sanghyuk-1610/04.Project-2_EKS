@@ -1,0 +1,2 @@
+# 실제 값은 admin.auto.tfvars에 둠 (gitignore). 이 파일을 복사해 사용
+admin_cidrs = ["203.0.113.10/32"]

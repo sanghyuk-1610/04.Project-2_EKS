@@ -19,3 +19,6 @@ build/
 
 # Java (app-repo/backend)
 target/
+
+# 접속 허용 IP (로컬 전용)
+*.auto.tfvars
