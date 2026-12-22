@@ -105,4 +105,4 @@ Terraform(platform) ─ ArgoCD 설치 ─ root-app
 - [ ] 서비스 앱 배포 (ArgoCD), External Secrets로 RDS 비밀번호 주입
 - [ ] GitHub Actions + OIDC 이미지 빌드
 - [ ] Prometheus / Grafana + Loki 관측
-- [ ] 부하 테스트 (HPA → Karpenter 노드 확장), 장애 복구 시간(RTO), kubeadm 대비 비용 비교
+- [ ] 부하 테스트 (HPA → Karpenter 노드 확장), 장애 복구 시간(RTO), kubeadm 대비 비용 실측 비교
