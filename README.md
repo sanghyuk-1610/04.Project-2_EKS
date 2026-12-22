@@ -26,7 +26,7 @@
 | AWS 권한 | 노드 IAM Instance Profile | EKS Pod Identity | Pod 단위 최소 권한 |
 | MySQL | StatefulSet + EBS | RDS | 백업, 패치 관리형, 노드 교체 시 데이터 걱정 없음 |
 | 플랫폼 구성 요소 | Helm 수동 설치 | ArgoCD가 Git에서 설치 | 클러스터 구성까지 Git으로 추적, 재현 가능 |
-| CI | Jenkins + Kaniko (클러스터 내부) | GitHub Actions + OIDC | 빌드 서버 운영 제거, AWS 장기 자격증명 제거 |
+| CI | Jenkins + Kaniko (클러스터 내부) | GitHub Actions + OIDC (진행 중) | 빌드 서버 운영 제거, AWS 장기 자격증명 제거 |
 
 ## 노드 구성
 
