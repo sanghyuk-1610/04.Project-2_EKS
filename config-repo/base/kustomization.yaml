@@ -1,0 +1,6 @@
+resources:
+  - namespace.yaml
+  - secrets
+  - redis
+  - backend
+  - frontend

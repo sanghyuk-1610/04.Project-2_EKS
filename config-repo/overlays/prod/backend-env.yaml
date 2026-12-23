@@ -1,0 +1,14 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: backend
+          env:
+            # infra/data output rds_address
+            - name: DB_HOST
+              value: "<RDS_ADDRESS>"

@@ -1,0 +1,11 @@
+# 노드 교체 때 한 번에 1개만 내려감
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend-pdb
+  namespace: app
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: backend

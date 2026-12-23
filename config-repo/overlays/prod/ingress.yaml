@@ -1,0 +1,41 @@
+# ArgoCD, Grafana와 ALB 1개를 같이 씀 (group.name)
+# 인증서는 LBC가 host 이름으로 ACM에서 찾고, DNS 레코드는 external-dns가 만듦
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  namespace: app
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/group.name: hyuk-public
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+spec:
+  ingressClassName: alb
+  tls:
+    - hosts:
+        - hyuk-1610.com
+        - www.hyuk-1610.com
+  rules:
+    - host: hyuk-1610.com
+      http:
+        paths: &paths # 아래 www에서 그대로 다시 씀
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+    - host: www.hyuk-1610.com
+      http:
+        paths: *paths

@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - ingress.yaml
+
+patches:
+  - path: backend-env.yaml
+
+# 태그 = 커밋 SHA. 04-5에서 push한 태그로 바꿈 (이후 GHA가 바꿈)
+images:
+  - name: backend
+    newName: 159607424416.dkr.ecr.ap-northeast-2.amazonaws.com/backend
+    newTag: "8a5df49b02019262886d57b6f1a2c819837f72ad"
+  - name: frontend
+    newName: 159607424416.dkr.ecr.ap-northeast-2.amazonaws.com/frontend
+    newTag: "8a5df49b02019262886d57b6f1a2c819837f72ad"

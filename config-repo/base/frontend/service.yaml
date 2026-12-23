@@ -1,0 +1,18 @@
+# ALB -> Pod IP:80 으로 바로 감. Service는 LBC가 Pod IP 목록을 찾는 용도
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: app
+  labels:
+    app: frontend
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

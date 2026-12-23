@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app
+  labels:
+    # ALB 대상이 healthy가 돼야 Pod가 Ready (01-4 D 무중단 처리)
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
