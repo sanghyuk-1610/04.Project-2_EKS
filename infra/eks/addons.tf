@@ -2,10 +2,10 @@
 locals {
   addon_versions = {
     pod_identity_agent = "v1.4.1-eksbuild.3"
-    vpc_cni            = "v1.22.4-eksbuild.14"
-    kube_proxy         = "v1.37.0-eksbuild.39"
-    coredns            = "v1.14.7-eksbuild.35"
-    ebs_csi            = "v1.69.0-eksbuild.1"
+    vpc_cni            = "v1.23.3-eksbuild.2"
+    kube_proxy         = "v1.37.0-eksbuild.45"
+    coredns            = "v1.14.7-eksbuild.42"
+    ebs_csi            = "v1.70.0-eksbuild.1"
   }
 }
 

@@ -72,3 +72,26 @@ module "pod_identity_external_dns" {
   policy_json          = data.aws_iam_policy_document.external_dns.json
   attach_inline_policy = true
 }
+
+# ESO : Secret Manager 3개만 읽기
+data "aws_iam_policy_document" "eso" {
+  statement {
+    actions = [
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:DescribeSecret",
+    ]
+    resources = values(data.terraform_remote_state.data.outputs.secret_arns)
+  }
+}
+
+module "pod_identity_eso" {
+  source = "../modules/pod-identity"
+
+  name            = "${var.project}-eso"
+  cluster_name    = aws_eks_cluster.this.name
+  namespace       = "external-secrets"
+  service_account = "external-secrets"
+
+  policy_json          = data.aws_iam_policy_document.eso.json
+  attach_inline_policy = true
+}

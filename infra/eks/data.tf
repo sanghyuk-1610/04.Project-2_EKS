@@ -18,6 +18,16 @@ data "terraform_remote_state" "global" {
   }
 }
 
+data "terraform_remote_state" "data" {
+  backend = "s3"
+
+  config = {
+    bucket = "hyuk1610-study"
+    key    = "project2/data/terraform.tfstate"
+    region = "ap-northeast-2"
+  }
+}
+
 # karpenter IAM 정책 ARN에 넣을 계정 ID, Region
 data "aws_caller_identity" "current" {
 

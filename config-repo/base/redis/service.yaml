@@ -1,0 +1,15 @@
+# Headless Service : Pod마다 고정 DNS (redis-0.redis-headless.app.svc.cluster.local)
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+  namespace: app
+  labels:
+    app: redis
+spec:
+  clusterIP: None
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379

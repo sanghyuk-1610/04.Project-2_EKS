@@ -491,7 +491,7 @@ public class K8sService {
     private static final int MOCK_MAX_REPLICAS = 10;
     private static final int MOCK_SCALE_UP_SECONDS = 15;   // 부하 중 15초마다 1개 증가
     private static final int MOCK_SCALE_DOWN_SECONDS = 20; // 부하 중단 후 20초마다 1개 감소
-    private static final String MOCK_KUBELET = "v1.34.1-eks-mock"; // 02-6에서 클러스터 버전 확정 후 맞춤
+    private static final String MOCK_KUBELET = "v1.37.1-eks-mock"; // 클러스터 버전 (1.37)
 
     private record MockNode(String name, String zone, String role, String pool, String capacity, String type) {}
 
