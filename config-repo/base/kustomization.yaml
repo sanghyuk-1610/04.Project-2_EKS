@@ -4,3 +4,4 @@ resources:
   - redis
   - backend
   - frontend
+  - network-policy

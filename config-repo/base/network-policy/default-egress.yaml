@@ -1,0 +1,27 @@
+# backend를 뺀 app의 모든 Pod : 나가는 통신은 DNS만 허용 -> RDS(3306), 인터넷으로 못 나감
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-egress
+  namespace: app
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: NotIn # app 라벨이 없는 Pod도 포함됨
+        values: ["backend"]
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

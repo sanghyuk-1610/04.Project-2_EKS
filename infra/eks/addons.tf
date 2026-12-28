@@ -26,6 +26,10 @@ resource "aws_eks_addon" "vpc_cni" {
     role_arn        = module.pod_identity_vpc_cni.role_arn
     service_account = "aws-node"
   }
+  # NetworkPolicy를 실제로 적용하는 agent를 켬 (값은 문자열 "true")
+  configuration_values = jsonencode({
+    enableNetworkPolicy = "true"
+  })
 
   depends_on = [aws_eks_addon.pod_identity_agent]
 }

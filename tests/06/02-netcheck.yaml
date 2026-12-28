@@ -1,0 +1,17 @@
+# 06 테스트 : NetworkPolicy 차단 확인. app 라벨이 없는 Pod
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netcheck
+  namespace: app
+spec:
+  containers:
+    - name: busybox
+      image: public.ecr.aws/docker/library/busybox:1.37
+      command: ["sleep", "3600"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 64Mi

@@ -1,0 +1,4 @@
+resources:
+  - default-egress.yaml
+  - frontend.yaml
+  - redis.yaml

@@ -1,0 +1,56 @@
+# 06 테스트 : Pod 권한, IMDS 차단 확인. 확인 후 delete
+# 1. external-dns ServiceAccount -> Role이 연결돼 있음
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allowed-identity
+  namespace: kube-system
+spec:
+  serviceAccountName: external-dns
+  containers:
+    - name: aws
+      image: public.ecr.aws/aws-cli/aws-cli:latest
+      command: ["sleep", "3600"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+---
+# 2. 연결된 Role이 없는 일반 Pod
+apiVersion: v1
+kind: Pod
+metadata:
+  name: plain-identity
+  namespace: default
+spec:
+  containers:
+    - name: aws
+      image: public.ecr.aws/aws-cli/aws-cli:latest
+      command: ["sleep", "3600"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+---
+# 3. 비교용 : 노드 네트워크를 그대로 쓰는 Pod
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hostnet-identity
+  namespace: default
+spec:
+  hostNetwork: true
+  containers:
+    - name: aws
+      image: public.ecr.aws/aws-cli/aws-cli:latest
+      command: ["sleep", "3600"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
