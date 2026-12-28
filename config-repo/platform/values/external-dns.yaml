@@ -15,6 +15,7 @@ domainFilters:
 policy: sync
 registry: txt
 txtOwnerId: hyuk-eks
+txtPrefix: "extdns-%{record_type}."
 
 extraArgs:
   aws-zone-type: public
