@@ -15,3 +15,6 @@ nodeSelector:
 tolerations:
   - key: CriticalAddonsOnly
     operator: Exists
+
+# webhook 인증서를 차트가 만들지 않고 cert-manager가 만들게 함
+enableCertManager: true

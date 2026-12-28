@@ -1,0 +1,32 @@
+# LBC webhook 인증서를 만듦. LBC(wave -2)가 Certificate CRD를 쓰므로 먼저 설치
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.jetstack.io
+      chart: cert-manager
+      targetRevision: v1.22.0
+      helm:
+        releaseName: cert-manager
+        valueFiles:
+          - $values/config-repo/platform/values/cert-manager.yaml
+    - repoURL: git@github.com:sanghyuk-1610/04.Project-2_EKS.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
