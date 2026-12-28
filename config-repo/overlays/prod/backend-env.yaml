@@ -11,4 +11,4 @@ spec:
           env:
             # infra/data output rds_address
             - name: DB_HOST
-              value: "<RDS_ADDRESS>"
+              value: "hyuk-eks-mysql.caiqyns20six.ap-northeast-2.rds.amazonaws.com"

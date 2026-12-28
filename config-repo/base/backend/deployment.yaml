@@ -56,9 +56,9 @@ spec:
                 secretKeyRef:
                   name: github-secret
                   key: token
-            # HPA 최대 10개 * 5 = 50 (db.t4g.micro 최대 커넥션 안쪽, 01-1)
+            # HPA 최대 10개 * 3 = 30, 배포 중 13개 * 3 = 39 (db.t4g.micro 최대 커넥션 60, 01-1)
             - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
-              value: "5"
+              value: "3"
           resources:
             requests:
               cpu: 250m
