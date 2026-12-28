@@ -2,7 +2,7 @@
 # 계정에 URL당 하나만 만들 수 있음
 resource "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
-  # 토큰의 aud 값. aws-actions/configure-aws-credentials 기본값  
+  # 토큰의 aud 값. aws-actions/configure-aws-credentials 기본값
   client_id_list = ["sts.amazonaws.com"]
   # thumbprint_list 생략 : AWS가 GitHub 인증서를 직접 검증해서 provider 6.x에선 필요 없음
 }
@@ -53,7 +53,8 @@ data "aws_iam_policy_document" "gha_ecr_push" {
       "ecr:InitiateLayerUpload",
       "ecr:UploadLayerPart",
       "ecr:CompleteLayerUpload",
-      "ecr:PutImage", # 태그와 매니페스트 등록
+      "ecr:PutImage",      # 태그와 매니페스트 등록
+      "ecr:BatchGetImage", # 같은 태그가 이미 있는지 확인
     ]
     resources = [for repo in aws_ecr_repository.app : repo.arn]
   }
