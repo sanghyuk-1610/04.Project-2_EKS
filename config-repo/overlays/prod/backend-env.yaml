@@ -12,3 +12,6 @@ spec:
             # infra/data output rds_address
             - name: DB_HOST
               value: "hyuk-eks-mysql.caiqyns20six.ap-northeast-2.rds.amazonaws.com"
+            # 대시보드가 조회, Sync할 ArgoCD Application 이름
+            - name: ARGOCD_APP
+              value: "project2-prod-app"
