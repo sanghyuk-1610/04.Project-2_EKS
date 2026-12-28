@@ -26,7 +26,7 @@
 | AWS 권한 | 노드 IAM Instance Profile | EKS Pod Identity | Pod 단위 최소 권한 |
 | MySQL | StatefulSet + EBS | RDS | 백업, 패치 관리형, 노드 교체 시 데이터 걱정 없음 |
 | 플랫폼 구성 요소 | Helm 수동 설치 | ArgoCD가 Git에서 설치 | 클러스터 구성까지 Git으로 추적, 재현 가능 |
-| CI | Jenkins + Kaniko (클러스터 내부) | GitHub Actions + OIDC (진행 중) | 빌드 서버 운영 제거, AWS 장기 자격증명 제거 |
+| CI | Jenkins + Kaniko (클러스터 내부) | GitHub Actions + OIDC | 빌드 서버 운영 제거, AWS 장기 자격증명 제거 |
 
 ## 노드 구성
 
@@ -48,7 +48,7 @@
 |---|---|
 | `infra/` | Terraform 레이어 (아래 참고) |
 | `config-repo/platform/` | ArgoCD가 설치하는 플랫폼 구성 요소 (Application, Helm values, Karpenter NodePool, StorageClass) |
-| `app-repo/` | 데모 대시보드 앱 (React, Spring Boot). EKS 배포는 진행 중 |
+| `app-repo/` | 데모 대시보드 앱 (React, Spring Boot). EKS 배포 완료, ArgoCD 자동 배포는 진행 중 |
 | `tests/` | Karpenter, Ingress, EBS 동작 확인용 매니페스트 |
 
 ## Terraform 레이어
@@ -102,7 +102,8 @@ Terraform(platform) ─ ArgoCD 설치 ─ root-app
 - [x] AWS Load Balancer Controller, external-dns, StorageClass (ArgoCD)
 - [x] Karpenter (Spot / On-Demand NodePool 2개, Spot 중단 대응), metrics-server
 - [x] EKS 1.36 → 1.37 업그레이드와 소요 시간 실측 (Karpenter Drift 교체 포함)
-- [ ] 서비스 앱 배포 (ArgoCD), External Secrets로 RDS 비밀번호 주입
-- [ ] GitHub Actions + OIDC 이미지 빌드
+- [x] 서비스 앱 배포, External Secrets로 RDS 비밀번호 주입
+- [x] GitHub Actions + OIDC 이미지 빌드
+- [ ] ArgoCD로 서비스 앱 자동 배포
 - [ ] Prometheus / Grafana + Loki 관측
 - [ ] 부하 테스트 (HPA → Karpenter 노드 확장), 장애 복구 시간(RTO), kubeadm 대비 비용 실측 비교
