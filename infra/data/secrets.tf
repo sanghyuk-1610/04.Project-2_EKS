@@ -46,3 +46,22 @@ resource "aws_secretsmanager_secret" "manual" {
   name                    = "${var.project}/${each.key}"
   recovery_window_in_days = 0
 }
+
+# Grafana admin 비밀번호. ESO가 monitoring 네임스페이스의 Secret으로 만듦
+resource "random_password" "grafana" {
+  length  = 24
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "grafana" {
+  name                    = "${var.project}/grafana"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "grafana" {
+  secret_id = aws_secretsmanager_secret.grafana.id
+  secret_string = jsonencode({
+    username = "admin"
+    password = random_password.grafana.result
+  })
+}

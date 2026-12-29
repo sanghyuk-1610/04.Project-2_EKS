@@ -1,0 +1,46 @@
+# 모든 노드에 떠야 함 (stateful taint 포함)
+tolerations:
+  - operator: Exists
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+testFramework:
+  enabled: false
+
+config:
+  # 노드에 쌓이는 컨테이너 로그 파일을 읽음
+  inputs: |
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*.log
+        multiline.parser docker, cri
+        Tag kube.*
+        Mem_Buf_Limit 5MB
+        Skip_Long_Lines On
+
+  # 로그마다 네임스페이스, Pod, 컨테이너 이름을 붙임
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log Off
+        Labels Off
+        Annotations Off
+
+  # 로그 본문만 Loki로 보냄. 라벨은 검색 조건으로 쓸 것만
+  outputs: |
+    [OUTPUT]
+        Name loki
+        Match kube.*
+        Host loki.monitoring.svc.cluster.local
+        Port 3100
+        Labels job=fluent-bit, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
+        Remove_Keys kubernetes, stream, time, _p
+        Line_Format json
+        Drop_Single_Key raw
+        Retry_Limit 5

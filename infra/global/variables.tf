@@ -22,3 +22,8 @@ variable "github_repo" {
   description = "GHA OIDC 신뢰 대상 repo (owner/name)"
   type        = string
 }
+
+variable "alert_email" {
+  description = "알람을 받을 이메일 (alert.auto.tfvars, Git 제외)"
+  type        = string
+}

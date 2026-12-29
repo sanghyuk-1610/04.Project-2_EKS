@@ -1,0 +1,14 @@
+# Prometheus가 backend Pod마다 /actuator/prometheus를 15초 간격으로 읽음
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: backend
+  namespace: app
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  endpoints:
+    - port: http-metrics
+      path: /actuator/prometheus
+      interval: 15s

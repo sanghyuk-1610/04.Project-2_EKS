@@ -15,9 +15,10 @@ output "rds_sg_id" {
 output "secret_arns" {
   description = "ESO Pod Identity 정책의 Resource (rds, redis, github만)"
   value = {
-    rds    = aws_secretsmanager_secret.rds.arn
-    redis  = aws_secretsmanager_secret.redis.arn
-    github = aws_secretsmanager_secret.manual["github"].arn
+    rds     = aws_secretsmanager_secret.rds.arn
+    redis   = aws_secretsmanager_secret.redis.arn
+    github  = aws_secretsmanager_secret.manual["github"].arn
+    grafana = aws_secretsmanager_secret.grafana.arn
   }
 }
 
@@ -34,3 +35,5 @@ output "loki_bucket_arn" {
   description = "Loki Pod Identity 정책의 Resource"
   value       = aws_s3_bucket.loki.arn
 }
+
+

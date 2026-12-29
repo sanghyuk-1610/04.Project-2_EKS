@@ -1,0 +1,137 @@
+# EKS에서 볼 수 없는 대상은 끔 (AWS가 관리하는 컨트롤 플레인)
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+# 메트릭 주소가 127.0.0.1이라 다른 노드에서 접근 불가
+kubeProxy:
+  enabled: false
+
+prometheusOperator:
+  nodeSelector: &systemNode
+    role: system
+  tolerations: &systemTolerations
+    - key: CriticalAddonsOnly
+      operator: Exists
+  # webhook 인증서는 cert-manager가 만듦 (LBC와 같은 이유)
+  admissionWebhooks:
+    failurePolicy: Ignore
+    certManager:
+      enabled: true
+
+prometheus:
+  prometheusSpec:
+    nodeSelector: *systemNode
+    tolerations: *systemTolerations
+    retention: 7d
+    # false : release 라벨이 없는 ServiceMonitor, PodMonitor, 규칙도 읽음
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: fast-ebs-gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+    # Prometheus를 지우면 PVC, EBS도 같이 지움 (destroy 후 EBS가 남지 않게)
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Delete
+      whenScaled: Retain
+
+alertmanager:
+  alertmanagerSpec:
+    nodeSelector: *systemNode
+    tolerations: *systemTolerations
+  config:
+    route:
+      # 이름과 네임스페이스가 같은 알람은 메일 1통으로 묶음
+      group_by: ["alertname", "namespace"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      # 아래 조건에 안 맞으면 메일을 보내지 않음 (화면에서만 확인)
+      receiver: "null"
+      routes:
+        # 쇼핑몰 앱 알람
+        - receiver: sns
+          matchers:
+            - namespace = "app"
+            - severity =~ "warning|critical"
+        # 클러스터 전체의 심각한 알람
+        - receiver: sns
+          matchers:
+            - severity = "critical"
+    receivers:
+      - name: "null"
+      - name: sns
+        sns_configs:
+          # 키를 적지 않음 -> Pod Identity 권한 사용
+          - topic_arn: arn:aws:sns:ap-northeast-2:159607424416:hyuk-eks-alerts
+            sigv4:
+              region: ap-northeast-2
+            # 메일 제목은 영문 100자까지라 짧게
+            subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+            message: |
+              {{ range .Alerts }}[{{ .Status }}] {{ .Labels.alertname }} ({{ .Labels.severity }})
+              {{ .Annotations.summary }}
+              {{ .Annotations.description }}
+
+              {{ end }}
+
+grafana:
+  nodeSelector: *systemNode
+  tolerations: *systemTolerations
+  # 비밀번호 : Secrets Manager -> ESO -> 이 Secret
+  admin:
+    existingSecret: grafana-admin
+    userKey: username
+    passwordKey: password
+    # 기본 대시보드의 시각을 보는 사람의 시간대로 표시 (기본값 UTC)
+  defaultDashboardsTimezone: browser
+  grafana.ini:
+    server:
+      root_url: https://grafana.hyuk-1610.com
+  # 쇼핑몰, ArgoCD와 ALB 1개를 같이 씀 (group.name)
+  ingress:
+    enabled: true
+    ingressClassName: alb
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/group.name: hyuk-public
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/healthcheck-path: /api/health
+    hosts:
+      - grafana.hyuk-1610.com
+    path: /
+    tls:
+      - hosts:
+          - grafana.hyuk-1610.com
+  # Prometheus는 차트가 자동으로 연결함. Loki만 추가
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100
+
+kube-state-metrics:
+  nodeSelector: *systemNode
+  tolerations: *systemTolerations
+
+# 모든 노드에 떠야 함 (stateful taint 포함)
+prometheus-node-exporter:
+  tolerations:
+    - operator: Exists

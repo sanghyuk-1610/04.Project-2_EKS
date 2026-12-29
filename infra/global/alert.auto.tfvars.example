@@ -1,0 +1,2 @@
+# 실제 값은 alert.auto.tfvars에 둠 (gitignore)
+alert_email = "you@example.com"

@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 96.11.1
+      helm:
+        releaseName: kube-prometheus-stack
+        valueFiles:
+          - $values/config-repo/platform/values/kube-prometheus-stack.yaml
+    - repoURL: git@github.com:sanghyuk-1610/04.Project-2_EKS.git
+      targetRevision: main
+      ref: values
+    # 차트에 없는 것 : Grafana 비밀번호, Karpenter와 VPC CNI 수집 대상
+    - repoURL: git@github.com:sanghyuk-1610/04.Project-2_EKS.git
+      targetRevision: main
+      path: config-repo/platform/manifests/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

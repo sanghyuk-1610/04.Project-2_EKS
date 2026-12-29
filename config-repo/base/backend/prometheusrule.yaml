@@ -1,0 +1,69 @@
+# 쇼핑몰 앱 알람. 노드, Pod 재시작, HPA 최대치 등은 차트 기본 규칙이 맡음
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backend
+  namespace: app
+spec:
+  groups:
+    - name: backend
+      rules:
+        # 정상으로 응답하는 backend Pod가 하나도 없음
+        - alert: BackendDown
+          expr: absent(up{namespace="app", job="backend"} == 1)
+          for: 2m
+          labels:
+            severity: critical
+            namespace: app
+          annotations:
+            summary: "backend가 모두 응답하지 않음"
+            description: "2분 넘게 수집에 성공한 backend Pod가 없음"
+
+        # 전체 요청 중 5xx 비율 (상태 확인용 요청은 제외)
+        - alert: BackendHighErrorRate
+          expr: |
+            sum(rate(http_server_requests_seconds_count{namespace="app", status=~"5..", uri!~"/healthz|/readyz|/actuator.*"}[5m]))
+              /
+            sum(rate(http_server_requests_seconds_count{namespace="app", uri!~"/healthz|/readyz|/actuator.*"}[5m]))
+              > 0.05
+          for: 5m
+          labels:
+            severity: critical
+            namespace: app
+          annotations:
+            summary: "backend 5xx 비율이 5%를 넘음"
+            description: "현재 {{ $value | humanizePercentage }}"
+
+        # 요청 100개 중 95번째로 느린 요청의 시간
+        - alert: BackendHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_server_requests_seconds_bucket{namespace="app", uri!~"/healthz|/readyz|/actuator.*"}[5m]))
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+            namespace: app
+          annotations:
+            summary: "backend 응답이 느림 (p95 1초 초과)"
+            description: "현재 p95 {{ $value | humanizeDuration }}"
+
+        # DB 커넥션 3개를 다 써서 기다리는 요청이 있음
+        - alert: BackendDbPoolExhausted
+          expr: sum by (namespace, pod) (hikaricp_connections_pending{namespace="app"}) > 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DB 커넥션을 기다리는 요청이 있음"
+            description: "{{ $labels.pod }}에서 {{ $value }}개 대기 중"
+
+        # 들어갈 노드가 없음 (Karpenter가 노드를 못 늘리는 상황)
+        - alert: PodUnschedulable
+          expr: sum by (namespace, pod) (kube_pod_status_unschedulable{namespace="app"}) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod가 들어갈 노드를 못 찾음"
+            description: "{{ $labels.pod }}가 5분 넘게 배치되지 않음"

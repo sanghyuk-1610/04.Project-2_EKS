@@ -1,0 +1,78 @@
+# 프로세스 1개로 저장, 조회를 다 함 (01-3 H)
+deploymentMode: Monolithic
+
+loki:
+  # 여러 조직이 나눠 쓰지 않음 -> 조직 구분 헤더 없이 받음
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  # 1개만 띄워서 합류할 다른 Loki가 없음 -> 못 찾아도 종료하지 않게 함
+  extraMemberlistConfig:
+    abort_if_cluster_join_fails: false
+  storage:
+    type: s3
+    bucketNames:
+      chunks: hyuk-eks-loki-159607424416
+      ruler: hyuk-eks-loki-159607424416
+    s3:
+      region: ap-northeast-2
+  schemaConfig:
+    configs:
+      - from: "2026-12-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+  # 14일이 지난 로그 삭제 (S3 Lifecycle과 같은 기간)
+  limits_config:
+    retention_period: 336h
+  compactor:
+    retention_enabled: true
+    delete_request_store: s3
+
+# Pod Identity가 이 이름에 연결됨 (infra/eks/pod_identity.tf)
+serviceAccount:
+  create: true
+  name: loki
+
+singleBinary:
+  replicas: 1
+  sidecar: false
+  nodeSelector:
+    role: system
+  tolerations:
+    - key: CriticalAddonsOnly
+      operator: Exists
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  persistence:
+    storageClass: fast-ebs-gp3
+    size: 10Gi
+    # Loki를 지우면 PVC, EBS도 같이 지움
+    enableStatefulSetAutoDeletePVC: true
+
+# 작은 규모라 쓰지 않는 구성 요소
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+
+# 역할별로 나눠 띄우는 모드의 구성 요소 (SingleBinary라 0개)
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0

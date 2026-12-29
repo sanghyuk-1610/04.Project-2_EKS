@@ -26,3 +26,8 @@ output "gha_ecr_push_role_arn" {
   description = "GHA 워크플로의 role-to-assume 값"
   value       = aws_iam_role.gha_ecr_push.arn
 }
+
+output "alerts_topic_arn" {
+  description = "Alertmanager가 알람을 보낼 SNS 토픽(eks 레이어 IAM 정책, Alertmanager values에서 사용)"
+  value       = aws_sns_topic.alerts.arn
+}
