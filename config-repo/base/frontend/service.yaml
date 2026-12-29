@@ -8,6 +8,9 @@ metadata:
     app: frontend
   annotations:
     alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    # 배포 중 옛 Pod와 새 Pod가 섞여도 화면과 JS 파일을 같은 Pod에서 받게 함 (JS 파일 이름이 버전마다 다름)
+    # Service에 적으면 Ingress의 같은 설정을 덮어쓰므로 deregistration_delay도 같이 적음
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30,stickiness.enabled=true,stickiness.type=lb_cookie,stickiness.lb_cookie.duration_seconds=3600
 spec:
   type: ClusterIP
   selector:
