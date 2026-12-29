@@ -4,7 +4,7 @@
    - 색은 상태에만 : 정상, 주의, 장애, 진행 중. 크롬은 무채색
    - 끊길 수 있는 것(Spot)은 점선, On-Demand는 실선
    - 서체 : IBM Plex Sans KR (UI), IBM Plex Mono (Pod 이름, IP, SHA, 시각 눈금)
-   - 상태색은 dataviz 검증기로 확인 : 네 가지 어느 쌍도 색각 이상 시뮬레이션에서 구분됨 (Delta E 8 이상)
+   - 상태색은 색각 이상이 있어도 구분되는 색으로 선택
    ───────────────────────────────────────────────────────────── */
 :root {
   --paper: #f4f6f8;
@@ -296,7 +296,7 @@ table { border-collapse: collapse; }
 .titleblock td:last-child { border-right: 0; }
 .titleblock .big { font-size: 15px; font-weight: 600; }
 
-/* ───── 다이어그램 (stack-diagram 형식, AWS 그리기 규칙) ───── */
+/* ───── 다이어그램 ───── */
 .dg-figure { margin: 0; }
 .dg-scroller { overflow-x: auto; border: 1.5px solid var(--ink); background: #fbfcfd; }
 .dg-canvas {

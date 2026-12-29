@@ -9,7 +9,7 @@ import { dateTime, formatNumber } from '../lib/format';
 
 const INTERVAL = 5;
 
-// 조회 경로 3가지 : 범주형 색 1~3번 (dataviz 검증 팔레트), 행 이름을 같이 써서 색만으로 구분하지 않음
+// 조회 경로 3가지 : 범주형 색 1~3번, 행 이름을 같이 써서 색만으로 구분하지 않음
 const PATHS = {
   db: { label: 'DB 직접', color: 'var(--series-1)' },
   miss: { label: '캐시 MISS', color: 'var(--series-2)' },

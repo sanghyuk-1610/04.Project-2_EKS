@@ -3,8 +3,8 @@ import ICONS from './icons';
 import { Status } from '../components/ui';
 
 /*
-  stack-diagram 스킬의 HTML 템플릿을 React로 옮긴 렌더러
-  - 좌표 규칙은 스킬의 references/geometry.md 를 따름
+  아키텍처 다이어그램 렌더러
+  - 좌표 규칙
     node 상자 = 132 x 100 (타일 60 x 60 + 이름 + 역할), left = cx - 66
     가로 간격 >= 140, 그룹 좌우 = 바깥 노드 cx -+ 90, 그룹 위 = 첫 타일 top - 60, 아래 >= 마지막 타일 top + 150
   - AWS 영역은 AWS 그리기 규칙 : 서비스 아이콘은 타일 없이(bare), 그룹은 각진 외곽선, 화살표는 한 색 + 열린 화살촉

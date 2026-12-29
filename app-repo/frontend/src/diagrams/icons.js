@@ -1,4 +1,4 @@
-// 다이어그램 아이콘 (stack-diagram 스킬의 fetch_icons.py로 받아 data URI로 변환)
+// 다이어그램 아이콘 (AWS 공식 아이콘, data URI)
 // - AWS : AWS Architecture Icons (aws.amazon.com/architecture/icons) - 아키텍처 다이어그램 용도로만 사용
 // - 그 외 : svgl, devicon, Lucide, Karpenter 공식 favicon. 로고는 각 소유자의 상표
 // - NAT Gateway는 AWS 패키지의 Resource 아이콘 (Res_Amazon-VPC_NAT-Gateway_48)
