@@ -108,7 +108,7 @@ public class TimelineService {
             add(EVENTS, MockScenario.event(now, kind, label, detail == null ? "" : detail, "dashboard"), now);
         } catch (Exception e) {
             // 기록 실패가 버튼 동작을 막지 않게 함
-            log.warn("사건 기록 실패 ({}): {}", label, e.getMessage());
+            log.warn("변경 기록 실패 ({}): {}", label, e.getMessage());
         }
     }
 

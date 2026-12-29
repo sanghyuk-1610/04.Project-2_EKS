@@ -42,7 +42,11 @@ public class OrderService {
         return count;
     }
 
-    public List<Order> findAll() {
-        return orderRepository.findAll();
+    public List<Order> findRecent() {
+        return orderRepository.findTop8ByOrderByIdDesc();
+    }
+
+    public long count() {
+        return orderRepository.count();
     }
 }

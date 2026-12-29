@@ -4,6 +4,7 @@ import {
 } from '../api';
 import StackDiagram from '../diagrams/StackDiagram';
 import { networkDiagram } from '../diagrams/architecture';
+import { podTone } from '../components/ClusterMap';
 import { Box, Callout, EmptyRow, MockTag, SheetHead, Status } from '../components/ui';
 import usePolling from '../hooks/usePolling';
 import { eventText, shortObject } from '../lib/events';
@@ -18,14 +19,15 @@ const value = (r, fallback) => (r.status === 'fulfilled' ? r.value.data : fallba
 const pad = (n) => String(n).padStart(2, '0');
 const stamp = (d) => (d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hhmmss(d.getTime())}` : '');
 
-// AZ 하나의 노드 요약 : 도면의 EC2 아래 글자와 인스턴스 칩, 부품표 10~12번
+// AZ 하나의 노드 요약 : 도면의 EC2 아래 글자와 인스턴스 칩, 리소스 상태 10~12번
 function zoneSummary(nodes, zone) {
   const list = nodes.filter((n) => n.zone === zone);
   const spot = list.filter((n) => n.capacityType === 'spot').length;
   const notReady = list.filter((n) => n.status !== 'Ready').length;
   const groups = {};
   list.forEach((n) => {
-    const pool = n.nodePool || (n.role === 'System' ? 'system' : 'node');
+    // 관리형 노드그룹 이름(hyuk-eks-system)은 칩에 안 들어가서 역할 이름으로 표시
+    const pool = n.role === 'System' ? 'system' : n.nodePool || 'node';
     const spotNode = n.capacityType === 'spot';
     const k = `${pool}${spotNode ? '-spot' : ''}`;
     groups[k] = groups[k] || { label: pool, n: 0, spot: spotNode, title: `${pool} ${spotNode ? 'Spot' : 'On-Demand'}` };
@@ -41,12 +43,13 @@ function zoneSummary(nodes, zone) {
   };
 }
 
-// 부품표 : 상태 점이 있는 행만 실시간 확인값, 없는 행은 설계값 (backend에 AWS 권한이 없어서)
-function billOfMaterials(d, local) {
+// 리소스 상태 : 상태 점이 있는 행만 실시간 확인값, 없는 행은 설계값 (backend에 AWS 권한이 없어서)
+function resourceRows(d, local) {
   const { cluster, pods, deployments, secrets, ci, deps } = d;
   const appPods = pods.filter((p) => p.app === 'frontend' || p.app === 'backend');
-  const targets = appPods.filter((p) => p.targetHealth);
-  const healthy = targets.filter((p) => p.targetHealth === 'healthy').length;
+  // readiness gate는 Pod가 만들어질 때만 붙음 -> ALB 연결 전에 만들어진 Pod(첫 배포)에는 없어서 Pod Ready로 대신 판단
+  const gated = appPods.length > 0 && appPods.every((p) => p.targetHealth);
+  const healthy = appPods.filter((p) => (p.targetHealth ? p.targetHealth === 'healthy' : podTone(p) === 'ok')).length;
   const pullFailed = pods.some((p) => PULL_ERRORS.includes(p.status));
   const tags = [...new Set(deployments.map((x) => shortSha(x.imageTag)))];
   const readySecrets = secrets.filter((s) => s.ready).length;
@@ -79,8 +82,10 @@ function billOfMaterials(d, local) {
     { no: 6, name: 'AWS IAM', where: '리전', ...fixed('Pod Identity 7개', 'Terraform eks 레이어 설계값') },
     {
       no: 7, name: 'ALB', where: 'Public 서브넷 3개',
-      ...(!targets.length ? live('idle', pods.length ? 'gate 없음' : '확인 중', 'Pod readiness gate')
-        : live(healthy === targets.length ? 'ok' : healthy ? 'warn' : 'bad', `대상 ${healthy}/${targets.length} healthy`, 'LBC readiness gate 조건 (target-health)')),
+      ...(!appPods.length ? live('idle', '확인 중')
+        : live(healthy === appPods.length ? 'ok' : healthy ? 'warn' : 'bad',
+          gated ? `대상 ${healthy}/${appPods.length} healthy` : `Pod ${healthy}/${appPods.length} Ready`,
+          gated ? 'LBC readiness gate 조건 (target-health)' : 'ALB 연결 전에 만들어진 Pod가 있어 Pod Ready 조건으로 표시')),
     },
     {
       no: 8, name: 'NAT Gateway', where: '2a Public',
@@ -132,15 +137,14 @@ export default function Overview() {
     if (d.nodes.length) ZONES.forEach((z) => { live[z] = zoneSummary(d.nodes, z); });
     return networkDiagram(live, { callouts: true });
   }, [d.nodes]);
-  const bom = billOfMaterials(d, local);
+  const bom = resourceRows(d, local);
   const tag = d.deployments.find((x) => x.name === 'backend')?.imageTag;
 
   return (
     <>
       <SheetHead
-        code="N-01"
         title="네트워크 배치와 지금 상태"
-        lead="AWS 리소스가 어느 서브넷에 있는지와 지금 상태를 한 장으로 봅니다. 그림의 번호는 오른쪽 부품표의 번호입니다."
+        lead="AWS 리소스가 어느 서브넷에 있는지와 지금 상태를 한 장으로 봅니다. 그림의 번호는 오른쪽 리소스 상태의 번호입니다."
         updatedAt={updatedAt}
         loading={loading}
         onRefresh={refresh}
@@ -153,8 +157,8 @@ export default function Overview() {
           <StackDiagram diagram={diagram} hideCaption />
         </div>
 
-        <aside className="sheet-rail" aria-label="부품표와 표제란">
-          <Box id="bom" title="부품표" flush foot={(
+        <aside className="sheet-rail" aria-label="리소스 상태와 배포 정보">
+          <Box id="bom" title="리소스 상태" flush foot={(
             <div className="legend">
               <span><i className="sw" />On-Demand</span>
               <span><i className="sw sw-dash" />Spot</span>
@@ -181,11 +185,10 @@ export default function Overview() {
             </table>
           </Box>
 
-          <Box id="titleblock" title="표제란" flush>
+          <Box id="titleblock" title="배포 정보" flush>
             <table className="table titleblock">
               <tbody>
                 <tr><td>프로젝트</td><td className="big">hyuk-eks</td></tr>
-                <tr><td>도면</td><td>N-01 네트워크 배치</td></tr>
                 <tr><td>리전</td><td className="mono">ap-northeast-2</td></tr>
                 <tr><td>클러스터</td><td className="mono">{d.cluster?.version ? `EKS v${minorVersion(d.cluster.version)}` : '확인 중'}</td></tr>
                 <tr><td>리비전</td><td className="mono">{d.argocd ? `${shortSha(d.argocd.revision)} (ArgoCD ${d.argocd.syncStatus})` : '확인 중'}</td></tr>
@@ -198,7 +201,7 @@ export default function Overview() {
         </aside>
 
         <div className="sheet-under">
-          <Box id="events" title="최근 이벤트" desc="app 네임스페이스의 쿠버네티스 Event입니다. 원문은 내용에 마우스를 올리면 보입니다." flush>
+          <Box id="events" title="최근 이벤트" flush>
             <div className="table-wrap">
               <table className="table">
                 <thead>

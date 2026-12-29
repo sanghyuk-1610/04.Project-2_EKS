@@ -24,4 +24,4 @@ app:
     token: mock-token
   argocd:
     namespace: argocd
-    app: project1-prod-app
+    app: project2-prod-app

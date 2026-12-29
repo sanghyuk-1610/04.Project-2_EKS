@@ -11,7 +11,7 @@ import './index.css';
 const Overview = lazy(() => import('./pages/Overview'));
 const Architecture = lazy(() => import('./pages/Architecture'));
 
-const sheet = (el) => <Suspense fallback={<p className="muted">도면을 불러오는 중</p>}>{el}</Suspense>;
+const sheet = (el) => <Suspense fallback={<p className="muted">화면을 불러오는 중</p>}>{el}</Suspense>;
 
 function App() {
   const [loggedIn, setLoggedIn] = useState(!!sessionStorage.getItem('visitor'));

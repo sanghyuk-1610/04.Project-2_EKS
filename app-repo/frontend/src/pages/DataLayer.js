@@ -22,6 +22,7 @@ function Swatch({ color }) {
 
 export default function DataLayer() {
   const [orders, setOrders] = useState([]);
+  const [orderCount, setOrderCount] = useState(null);
   const [visitors, setVisitors] = useState([]);
   const [stats, setStats] = useState(null);
   const [cache, setCache] = useState(null);
@@ -37,7 +38,11 @@ export default function DataLayer() {
   }, []);
   const { updatedAt, loading, refresh } = usePolling(load, INTERVAL * 1000);
 
-  const loadOrders = useCallback(() => getOrders().then((r) => setOrders(r.data.orders || [])).catch(() => {}), []);
+  const showOrders = useCallback((data) => {
+    setOrders(data.orders || []);
+    setOrderCount(data.count);
+  }, []);
+  const loadOrders = useCallback(() => getOrders().then((r) => showOrders(r.data)).catch(() => {}), [showOrders]);
   const loadVisitors = useCallback(() => getVisitors().then((r) => setVisitors(r.data)).catch(() => {}), []);
   usePolling(loadOrders, 0);
   usePolling(loadVisitors, 0);
@@ -61,9 +66,9 @@ export default function DataLayer() {
     loadOrders();
   });
   const read = () => run('read', getOrders, (data) => {
-    setOrders(data.orders || []);
-    setLast((l) => ({ ...l, read: data.elapsedMs, count: data.count }));
-    setResult((x) => ({ ...x, read: { ok: true, msg: `주문 ${formatNumber(data.count)}건을 ${data.elapsedMs}ms에 읽었습니다.` } }));
+    showOrders(data);
+    setLast((l) => ({ ...l, read: data.elapsedMs }));
+    setResult((x) => ({ ...x, read: { ok: true, msg: `최근 주문 ${data.orders.length}건과 전체 건수를 ${data.elapsedMs}ms에 읽었습니다.` } }));
   });
   const bulk = () => run('bulk', () => createBulkOrders(1000), (data) => {
     setLast((l) => ({ ...l, bulk: data.elapsedMs }));
@@ -94,7 +99,6 @@ export default function DataLayer() {
   return (
     <>
       <SheetHead
-        code="D-01"
         title="데이터"
         lead="RDS MySQL에 직접 쓰고 읽어 보고, Redis 캐시가 있을 때와 없을 때 응답 시간을 비교합니다."
         updatedAt={updatedAt}
@@ -107,7 +111,6 @@ export default function DataLayer() {
         <Box
           id="rds"
           title="RDS MySQL"
-          desc="주문 테이블에 쓰고 읽어서 RDS 응답 시간을 봅니다. 1,000건 쓰기는 한 트랜잭션으로 넣습니다."
           actions={
             <>
               <ActionButton variant="primary" size="sm" busy={busy.write} onClick={write}>주문 1건 쓰기</ActionButton>
@@ -122,7 +125,7 @@ export default function DataLayer() {
               <table className="table">
                 <thead><tr><th scope="col" className="num">ID</th><th scope="col">상품</th><th scope="col" className="num">수량</th><th scope="col">주문 시각</th></tr></thead>
                 <tbody>
-                  {orders.slice(-8).reverse().map((o) => (
+                  {orders.map((o) => (
                     <tr key={o.id}>
                       <td className="mono num">{o.id}</td>
                       <td>{o.productName}</td>
@@ -136,9 +139,9 @@ export default function DataLayer() {
             </div>
             <div className="box-body">
               <KeyValue items={[
-                ['전체 주문', `${formatNumber(orders.length)}건`],
+                ['전체 주문', orderCount != null ? `${formatNumber(orderCount)}건` : '불러오는 중'],
                 ['마지막 1건 쓰기', last.write != null ? `${last.write}ms` : '아직 없음'],
-                ['마지막 조회', last.read != null ? `${last.read}ms (${formatNumber(last.count)}건)` : '아직 없음'],
+                ['마지막 조회', last.read != null ? `${last.read}ms` : '아직 없음'],
                 ['마지막 1,000건 쓰기', last.bulk != null ? `${last.bulk}ms` : '아직 없음'],
                 ['연결 대상', 'demodb (DB_HOST = RDS 엔드포인트)'],
               ]} />
@@ -150,7 +153,6 @@ export default function DataLayer() {
         <Box
           id="cache"
           title="Redis 캐시"
-          desc="같은 상품 목록을 DB에서 바로 읽을 때와 캐시로 읽을 때를 비교합니다. 캐시가 비어 있으면 첫 조회는 MISS로 DB를 읽고, 결과를 10분 동안 저장합니다."
           actions={
             <>
               <ActionButton size="sm" busy={busy.db} onClick={readDb}>DB에서 바로 읽기</ActionButton>
@@ -206,7 +208,7 @@ export default function DataLayer() {
           </div>
         </Box>
 
-        <Box id="visitors" title="방문 기록" desc="입장할 때 남긴 이름과 방문 목적입니다. RDS visitors 테이블에 저장됩니다." flush>
+        <Box id="visitors" title="방문 기록" flush>
           <div className="split">
             <div className="table-wrap">
               <table className="table">

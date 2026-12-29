@@ -1,5 +1,7 @@
 package com.hyuk.demo.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.fabric8.kubernetes.api.model.*;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.api.model.apps.StatefulSet;
@@ -8,7 +10,6 @@ import io.fabric8.kubernetes.api.model.autoscaling.v2.MetricSpec;
 import io.fabric8.kubernetes.api.model.autoscaling.v2.MetricStatus;
 import io.fabric8.kubernetes.api.model.metrics.v1beta1.PodMetrics;
 import io.fabric8.kubernetes.client.KubernetesClient;
-import io.fabric8.kubernetes.client.VersionInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,8 @@ public class K8sService {
 
     // 대시보드에서 삭제를 허용하는 앱 (Self-Healing 테스트 대상)
     private static final Set<String> DELETABLE_APPS = Set.of("frontend", "backend");
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final KubernetesClient k8sClient;
     private final LoadTestService loadTestService;
@@ -48,6 +51,7 @@ public class K8sService {
 
     // ───── 클러스터 (EKS 버전) ─────
     // /version 은 인증된 사용자 누구나 읽을 수 있어서 RBAC 추가가 필요 없음
+    // getKubernetesVersion()은 새 버전 API가 추가한 필드(emulationMajor 등)를 못 읽고 실패함 -> 원문에서 gitVersion만 꺼냄
     public Map<String, Object> getClusterInfo() {
         Map<String, Object> m = new LinkedHashMap<>();
         if (isLocal()) {
@@ -57,9 +61,9 @@ public class K8sService {
             return m;
         }
         try {
-            VersionInfo v = k8sClient.getKubernetesVersion();
+            JsonNode v = MAPPER.readTree(k8sClient.raw("/version"));
+            m.put("version", v.path("gitVersion").asText());
             m.put("reachable", true);
-            m.put("version", v.getGitVersion());
         } catch (Exception e) {
             log.error("K8s 버전 조회 실패: {}", e.getMessage());
             m.put("reachable", false);

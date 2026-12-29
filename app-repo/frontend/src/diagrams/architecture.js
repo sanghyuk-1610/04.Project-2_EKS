@@ -42,7 +42,7 @@ export function requestDiagram(live = {}) {
 }
 
 // ───── 2. 네트워크 배치 ─────
-// 개요 도면의 부품 번호 (그림의 번호 = 부품표 No). ALB는 AZ마다 그려서 2a에만 번호를 붙임
+// 개요 그림의 리소스 번호 (그림의 번호 = 리소스 상태 번호). ALB는 AZ마다 그려서 2a에만 번호를 붙임
 export const NETWORK_CALLOUTS = {
   eks: 1, s3: 2, ecr: 3, secrets: 4, cloudwatch: 5, iam: 6, alb: 7, nat: 8, rds: 9, 'nodes-a': 10, 'nodes-c': 11, 'nodes-d': 12,
 };
@@ -61,22 +61,22 @@ function networkBase(live) {
     id: 'network',
     title: '네트워크 배치',
     width: 1070,
-    height: 920,
+    height: 940,
     caption:
       'Private 서브넷 3개에 EKS 노드가 퍼져 있고, NAT Gateway와 RDS는 둘 다 2a에 하나씩 있습니다. 노드가 ECR 이미지 레이어와 Loki 로그를 S3로 보낼 때는 Gateway Endpoint를 써서 NAT를 거치지 않습니다.',
     groups: [
-      { id: 'aws', kind: 'aws', label: 'AWS Cloud', left: 30, top: 20, width: 1010, height: 880 },
-      { id: 'region', kind: 'region', label: 'ap-northeast-2 (서울)', left: 54, top: 68, width: 962, height: 808 },
-      { id: 'vpc', kind: 'vpc', label: 'VPC 10.0.0.0/16', left: 78, top: 268, width: 914, height: 584 },
-      { id: 'az-a', kind: 'az', label: 'ap-northeast-2a', left: 102, top: 316, width: 378, height: 512 },
-      { id: 'az-c', kind: 'az', label: 'ap-northeast-2c', left: 496, top: 316, width: 228, height: 512 },
-      { id: 'az-d', kind: 'az', label: 'ap-northeast-2d', left: 740, top: 316, width: 228, height: 512 },
+      { id: 'aws', kind: 'aws', label: 'AWS Cloud', left: 30, top: 20, width: 1010, height: 900 },
+      { id: 'region', kind: 'region', label: 'ap-northeast-2 (서울)', left: 54, top: 68, width: 962, height: 828 },
+      { id: 'vpc', kind: 'vpc', label: 'VPC 10.0.0.0/16', left: 78, top: 268, width: 914, height: 604 },
+      { id: 'az-a', kind: 'az', label: 'ap-northeast-2a', left: 102, top: 316, width: 378, height: 532 },
+      { id: 'az-c', kind: 'az', label: 'ap-northeast-2c', left: 496, top: 316, width: 228, height: 532 },
+      { id: 'az-d', kind: 'az', label: 'ap-northeast-2d', left: 740, top: 316, width: 228, height: 532 },
       { id: 'pub-a', kind: 'public', label: 'Public 10.0.1.0/24', left: 126, top: 364, width: 330, height: 210 },
       { id: 'pub-c', kind: 'public', label: 'Public 10.0.2.0/24', left: 520, top: 364, width: 180, height: 210 },
       { id: 'pub-d', kind: 'public', label: 'Public 10.0.3.0/24', left: 764, top: 364, width: 180, height: 210 },
-      { id: 'pri-a', kind: 'private', label: 'Private 10.0.16.0/20', left: 126, top: 594, width: 330, height: 210 },
-      { id: 'pri-c', kind: 'private', label: 'Private 10.0.32.0/20', left: 520, top: 594, width: 180, height: 210 },
-      { id: 'pri-d', kind: 'private', label: 'Private 10.0.48.0/20', left: 764, top: 594, width: 180, height: 210 },
+      { id: 'pri-a', kind: 'private', label: 'Private 10.0.16.0/20', left: 126, top: 594, width: 330, height: 230 },
+      { id: 'pri-c', kind: 'private', label: 'Private 10.0.32.0/20', left: 520, top: 594, width: 180, height: 230 },
+      { id: 'pri-d', kind: 'private', label: 'Private 10.0.48.0/20', left: 764, top: 594, width: 180, height: 230 },
     ],
     nodes: [
       { id: 'eks', cx: 144, top: 128, icon: 'eks', name: 'Amazon EKS', role: 'control plane' },

@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createVisitor } from '../api';
 
+const REPO_URL = 'https://github.com/sanghyuk-1610/04.Project-2_EKS';
+
 const PURPOSES = ['포트폴리오 검토', '면접 준비', '기술 검토', '채용 담당자', '기타'];
 
 const TRY = [
-  '부하를 걸어 HPA가 backend Pod를 늘리고, 자리가 모자라면 Karpenter가 노드를 추가하는 과정',
-  'Pod를 지웠을 때 ReplicaSet이 새 Pod를 만드는 자가 복구',
-  'Redis 캐시 조회와 RDS 직접 조회의 응답 시간 차이',
-  'GitHub Actions 빌드부터 ArgoCD Sync까지 이어지는 배포',
+  '부하를 걸어 Pod와 노드가 늘어나는지 보기',
+  'Pod를 지우고 다시 만들어지는지 보기',
+  'Redis 캐시와 RDS 응답 시간 비교하기',
+  '코드가 배포되는 단계 확인하기',
 ];
 
 export default function Login({ onLogin }) {
@@ -43,10 +45,10 @@ export default function Login({ onLogin }) {
       <div className="login-grid">
         <div>
           <div className="brand">hyuk-eks<small>인프라 데모</small></div>
-          <h1 className="login-title">kubeadm에서 EKS로 옮긴 서비스를 직접 움직여 보는 대시보드</h1>
+          <h1 className="login-title">kubeadm에서 EKS로 옮긴 쇼핑몰 인프라</h1>
           <p className="login-lead">
-            kubeadm으로 운영하던 3-Tier 이커머스 서비스를 Amazon EKS로 옮겼습니다.
-            이 화면은 실제 클러스터에 연결돼 있어서, 아래 동작을 버튼으로 실행하고 결과를 바로 확인할 수 있습니다.
+            직접 만든 kubeadm 클러스터에서 운영하던 서비스를 Amazon EKS로 옮겼습니다.
+            실제 클러스터의 상태를 보고, 부하 테스트와 Pod 복구를 실행해 볼 수 있습니다.
           </p>
 
           <section className="box login-try" aria-labelledby="try-title">
@@ -58,6 +60,8 @@ export default function Login({ onLogin }) {
 
           <table className="table titleblock box" style={{ marginTop: 16 }}>
             <tbody>
+              <tr><td>만든 사람</td><td>김상혁</td></tr>
+              <tr><td>GitHub</td><td><a className="link" href={REPO_URL} target="_blank" rel="noreferrer">sanghyuk-1610/04.Project-2_EKS</a></td></tr>
               <tr><td>인프라</td><td>Amazon EKS, Karpenter, Terraform (레이어별 state)</td></tr>
               <tr><td>배포</td><td>GitHub Actions (OIDC), ArgoCD (app-of-apps)</td></tr>
               <tr><td>애플리케이션</td><td>React, Spring Boot, RDS MySQL 8.4, Redis 7</td></tr>

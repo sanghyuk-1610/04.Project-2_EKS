@@ -9,7 +9,7 @@ import { Status } from '../components/ui';
     가로 간격 >= 140, 그룹 좌우 = 바깥 노드 cx -+ 90, 그룹 위 = 첫 타일 top - 60, 아래 >= 마지막 타일 top + 150
   - AWS 영역은 AWS 그리기 규칙 : 서비스 아이콘은 타일 없이(bare), 그룹은 각진 외곽선, 화살표는 한 색 + 열린 화살촉
   - 노드를 누르면 onSelect(id) -> 페이지가 상세 정보를 보여줌
-  - 개요 도면용 : callout(부품표 번호), live({ text, tone } 이면 상태 점), chips(인스턴스 칩, 점선 = Spot)
+  - 개요 도면용 : callout(리소스 상태 번호), live({ text, tone } 이면 상태 점), chips(인스턴스 칩, 점선 = Spot)
 */
 
 const GROUP_ICON = {
@@ -47,7 +47,7 @@ function Node({ n, selected, onSelect }) {
     <>
       <span className={`dg-tile dg-tile-${tile}`}>
         <img src={ICONS[n.icon]} alt="" />
-        {n.callout && <span className="callout dg-callout" aria-label={`부품 ${n.callout}`}>{n.callout}</span>}
+        {n.callout && <span className="callout dg-callout" aria-label={`리소스 ${n.callout}`}>{n.callout}</span>}
       </span>
       <span className="dg-name"><span>{n.name}</span></span>
       {n.role && <span className="dg-role"><span>{n.role}</span></span>}
@@ -55,7 +55,7 @@ function Node({ n, selected, onSelect }) {
       {n.chips?.length > 0 && (
         <span className="dg-chips">
           {n.chips.map((c) => (
-            <span key={c.label} className={`chip${c.spot ? ' chip-spot' : ''}`} title={c.title}>
+            <span key={c.title} className={`chip${c.spot ? ' chip-spot' : ''}`} title={c.title}>
               {c.label} <b>{c.n}</b>
             </span>
           ))}

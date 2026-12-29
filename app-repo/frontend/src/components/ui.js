@@ -23,7 +23,7 @@ export function MockTag({ data }) {
   );
 }
 
-// 도면 번호 원
+// 번호 원
 export function Callout({ n, title }) {
   return <span className="callout" title={title}>{n}</span>;
 }
@@ -48,15 +48,12 @@ export function ActionButton({ busy, busyLabel, children, variant, size, disable
   );
 }
 
-// 도면 머리 : 도면번호 + 제목 + 설명, 오른쪽에 갱신 정보
-export function SheetHead({ code, title, lead, updatedAt, onRefresh, loading, interval, extra }) {
+// 페이지 머리 : 제목 + 설명, 오른쪽에 갱신 정보
+export function SheetHead({ title, lead, updatedAt, onRefresh, loading, interval, extra }) {
   return (
     <header className="sheet-head">
       <div>
-        <h1 className="sheet-title">
-          {code && <span className="sheet-code">{code}</span>}
-          {title}
-        </h1>
+        <h1 className="sheet-title">{title}</h1>
         {lead && <p className="sheet-lead">{lead}</p>}
       </div>
       <div className="refresh">
@@ -75,7 +72,7 @@ export function SheetHead({ code, title, lead, updatedAt, onRefresh, loading, in
   );
 }
 
-// 도면의 칸 : 머리줄(제목, 설명, 버튼) + 내용
+// 상자 : 머리줄(제목, 설명, 버튼) + 내용
 export function Box({ id, title, desc, actions, children, flush, className, foot }) {
   return (
     <section className={`box${className ? ` ${className}` : ''}`} aria-labelledby={id ? `${id}-title` : undefined}>

@@ -31,17 +31,17 @@ kubeadm으로 운영하던 3-Tier 이커머스 서비스를 Amazon EKS로 옮기
 | 경로 | 페이지 | 내용 |
 | --- | --- | --- |
 | `/` | 입장 | 이름, 방문 목적 입력 -> RDS `visitors` 저장 -> 개요로 이동 |
-| `/app/overview` | 개요 (N-01) | 네트워크 배치 도면, 부품표 (번호마다 실시간 상태), 표제란, 최근 이벤트 |
-| `/app/architecture` | 아키텍처 (A-01~03) | AWS 공식 아이콘 다이어그램 3장 (요청 흐름, 네트워크 배치, 배포 흐름), 부품 상세, 결정, 클러스터 구성 요소 |
-| `/app/k8s` | 쿠버네티스 (K-01) | 최근 30분 타임라인, 바로 실행 (부하, Pod 삭제, Probe), 사건 기록, 노드와 Pod 배치, 로드밸런싱, 리소스 사용량, 이벤트 |
-| `/app/data` | 데이터 (D-01) | RDS 쓰기, 읽기, 1,000건 쓰기 / Redis 캐시 HIT, MISS, DB 직접 응답 시간 비교 / 방문 기록 |
-| `/app/cicd` | 배포 파이프라인 (P-01) | 6단계 배포 순서, GitHub Actions 실행, ArgoCD Sync, 배포된 버전 비교 |
+| `/app/overview` | 개요 | 네트워크 배치 그림, 리소스 상태 (번호마다 실시간 상태), 배포 정보, 최근 이벤트 |
+| `/app/architecture` | 아키텍처 | AWS 공식 아이콘 다이어그램 3장 (요청 흐름, 네트워크 배치, 배포 흐름), 부품 상세, 결정, 클러스터 구성 요소 |
+| `/app/k8s` | 쿠버네티스 | 최근 30분 타임라인, 바로 실행 (부하, Pod 삭제, Probe), 변경 기록, 노드와 Pod 배치, 로드밸런싱, 리소스 사용량, 이벤트 |
+| `/app/data` | 데이터 | RDS 쓰기, 읽기, 1,000건 쓰기 / Redis 캐시 HIT, MISS, DB 직접 응답 시간 비교 / 방문 기록 |
+| `/app/cicd` | 배포 파이프라인 | 6단계 배포 순서, GitHub Actions 실행, ArgoCD Sync, 배포된 버전 비교 |
 
 ---
 
 ## 디자인 원칙
 
-- 인프라 도면 형식 : 모눈 바탕, 페이지마다 도면번호, 잉크색 테두리 상자, 그림의 번호 원 = 부품표, 사건 기록의 번호
+- 인프라 도면 형식 : 단색 바탕, 모눈은 아키텍처 그림 안에만, 잉크색 테두리 상자, 그림의 번호 원 = 리소스 상태, 변경 기록의 번호
 - 화면 크롬은 무채색, 색은 상태(정상, 주의, 장애, 진행 중)에만 사용. 상태는 색 점 + 글자로 표시해서 색만으로 전달하지 않음
 - 상태색은 색각 이상 시뮬레이션에서도 서로 구분되는지 dataviz 검증기로 확인
 - Spot 노드는 점선, On-Demand 노드는 실선 (끊길 수 있는 것을 선 모양으로 구분)
@@ -49,7 +49,7 @@ kubeadm으로 운영하던 3-Tier 이커머스 서비스를 Amazon EKS로 옮기
 - 한국어 줄바꿈은 어절 단위 (`word-break: keep-all`)
 - 이모지, 그라데이션, 그림자, 대문자 라벨 없음. 움직임은 새로 생긴 노드, Pod가 나타날 때만
 - 다이어그램 : stack-diagram 형식 + AWS 그리기 규칙 (AWS 아이콘은 `src/diagrams/icons.js` 에 data URI로 포함, 아키텍처 다이어그램 용도로만 사용)
-- 타임라인 : 상태 줄과 CPU, Pod 수, 노드 수 차트가 같은 시간축. 차트 하나에 축 하나, 마우스를 올리면 그 시각의 값 전체, 같은 내용을 사건 기록 표로도 제공
+- 타임라인 : 상태 줄과 CPU, Pod 수, 노드 수 차트가 같은 시간축. 차트 하나에 축 하나, 마우스를 올리면 그 시각의 값 전체, 같은 내용을 변경 기록 표로도 제공
 - 반응형 (860px 이하 한 줄 배치), 키보드 포커스 표시, `prefers-reduced-motion` 존중
 
 ---
@@ -64,7 +64,7 @@ GET    /api/visitors              방문 기록 전체
 GET    /api/visitors/stats        방문 통계 (전체, 오늘, 목적별)
 
 POST   /api/orders                주문 1건 쓰기
-GET    /api/orders                주문 전체 조회
+GET    /api/orders                최근 주문 8건, 전체 건수
 POST   /api/orders/bulk           주문 대량 쓰기 (기본 1,000건, 한 트랜잭션)
 
 GET    /api/products/db           상품 조회 (DB 직접)
@@ -134,7 +134,7 @@ GET /api/whoami   요청을 처리한 Pod (이름, IP, uptime) -> 로드밸런�
 | `GITHUB_TOKEN` | 없음 | `github-secret` <- `hyuk-eks/github` (`token`) |
 | `GITHUB_OWNER`, `GITHUB_REPO` | `sanghyuk-1610`, `04.Project-2_EKS` | |
 | `GITHUB_WORKFLOW_FILE`, `GITHUB_BRANCH` | `ci.yml`, `main` | GHA 기본 변수 `GITHUB_WORKFLOW` 와 겹치지 않게 이름을 다르게 둠 |
-| `ARGOCD_NAMESPACE`, `ARGOCD_APP` | `argocd`, `project1-prod-app` | |
+| `ARGOCD_NAMESPACE`, `ARGOCD_APP` | `argocd`, `project2-prod-app` | |
 | `APP_NAMESPACE` | `app` | 조회 기본값, Pod 삭제 허용 범위 |
 | `ESO_API_VERSION` | `external-secrets.io/v1` | ESO 설치 버전에 맞춤 |
 

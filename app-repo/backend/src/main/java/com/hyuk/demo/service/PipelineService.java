@@ -58,7 +58,7 @@ public class PipelineService {
     private String argocdNamespace;
 
     // config-repo ArgoCD Application의 metadata.name
-    @Value("${app.argocd.app:project1-prod-app}")
+    @Value("${app.argocd.app:project2-prod-app}")
     private String argocdApp;
 
     private volatile Map<String, Object> ciCache;

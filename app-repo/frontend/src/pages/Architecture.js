@@ -9,9 +9,9 @@ import { CI_LABEL, capacityLabel, shortNode, shortSha } from '../lib/format';
 const INTERVAL = 15;
 
 const TABS = [
-  { id: 'request', code: 'A-01', label: '요청 흐름', build: requestDiagram },
-  { id: 'network', code: 'A-02', label: '네트워크 배치', build: networkDiagram },
-  { id: 'deploy', code: 'A-03', label: '배포 흐름', build: deployDiagram },
+  { id: 'request', label: '요청 흐름', build: requestDiagram },
+  { id: 'network', label: '네트워크 배치', build: networkDiagram },
+  { id: 'deploy', label: '배포 흐름', build: deployDiagram },
 ];
 
 const FIRST_SELECTED = { request: 'alb', network: 'nat', deploy: 'actions' };
@@ -122,16 +122,15 @@ export default function Architecture() {
   return (
     <>
       <SheetHead
-        code={current.code}
         title={current.label}
-        lead="AWS 리소스와 클러스터가 어떻게 이어지는지 도면 세 장으로 봅니다. 그림의 아이콘을 누르면 오른쪽에 설정값이 나옵니다."
+        lead="AWS 리소스와 클러스터가 어떻게 이어지는지 그림 세 장으로 봅니다. 그림의 아이콘을 누르면 오른쪽에 설정값이 나옵니다."
         updatedAt={updatedAt}
         loading={loading}
         onRefresh={refresh}
         interval={INTERVAL}
       />
 
-      <div className="tabs" role="tablist" aria-label="아키텍처 도면" onKeyDown={onTabKey}>
+      <div className="tabs" role="tablist" aria-label="아키텍처 그림" onKeyDown={onTabKey}>
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -145,7 +144,7 @@ export default function Architecture() {
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
           >
-            <span className="mono">{t.code}</span>{t.label}
+            {t.label}
           </button>
         ))}
       </div>
@@ -159,8 +158,8 @@ export default function Architecture() {
           />
         </div>
 
-        <aside className="sheet-rail" aria-label="부품 상세와 결정">
-          <Box id="part" title={detail?.title || '부품 상세'} actions={rows.length ? <MockTag data={data.nodes} /> : null}>
+        <aside className="sheet-rail" aria-label="리소스 상세와 구성 이유">
+          <Box id="part" title={detail?.title || '리소스 상세'} actions={rows.length ? <MockTag data={data.nodes} /> : null}>
             {detail ? (
               <>
                 <p className="subtle" style={{ marginBottom: 12, fontSize: 13 }}>{detail.desc}</p>
@@ -177,7 +176,7 @@ export default function Architecture() {
             )}
           </Box>
 
-          <Box id="decisions" title="이 도면에 담긴 결정">
+          <Box id="decisions" title="이렇게 구성한 이유">
             <dl className="decisions">
               {DECISIONS[tab].map(([k, v]) => (
                 <div key={k}>
@@ -193,7 +192,6 @@ export default function Architecture() {
           <Box
             id="components"
             title="클러스터 안 구성 요소"
-            desc="핵심 애드온은 EKS 관리형 애드온으로, 나머지는 ArgoCD app-of-apps로 설치합니다. AWS 권한이 필요한 7개만 Pod Identity로 자기 Role을 받습니다."
             flush
           >
             <div className="table-wrap">

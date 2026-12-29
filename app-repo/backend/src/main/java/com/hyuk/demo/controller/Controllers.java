@@ -67,12 +67,14 @@ class OrderController {
         return ResponseEntity.ok(Map.of("order", order, "elapsedMs", elapsed));
     }
 
+    // 최근 8건(최신순)과 전체 건수
     @GetMapping
-    public ResponseEntity<Map<String, Object>> getAll() {
+    public ResponseEntity<Map<String, Object>> getRecent() {
         long start = System.currentTimeMillis();
-        List<Order> orders = orderService.findAll();
+        List<Order> orders = orderService.findRecent();
+        long count = orderService.count();
         long elapsed = System.currentTimeMillis() - start;
-        return ResponseEntity.ok(Map.of("orders", orders, "count", orders.size(), "elapsedMs", elapsed));
+        return ResponseEntity.ok(Map.of("orders", orders, "count", count, "elapsedMs", elapsed));
     }
 
     @PostMapping("/bulk")
@@ -238,7 +240,7 @@ class InfraController {
         return ResponseEntity.ok(k8sService.getPodMetrics(namespace));
     }
 
-    // backend-7b9f6c5d8-h4n2s -> backend-h4n2s (사건 기록용)
+    // backend-7b9f6c5d8-h4n2s -> backend-h4n2s (변경 기록용)
     static String shortPod(String name) {
         if (name == null) return "";
         return name.replaceFirst("^(.*)-[a-z0-9]{8,10}-([a-z0-9]{5})$", "$1-$2");

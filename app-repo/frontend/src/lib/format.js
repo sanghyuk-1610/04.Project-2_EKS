@@ -109,7 +109,7 @@ export const minorVersion = (v) => {
   return m ? m[1] : null;
 };
 
-// 타임라인, 부품표에서 쓰는 상태 이름 (색과 같이 글자로도 보여줌)
+// 타임라인, 리소스 상태에서 쓰는 상태 이름 (색과 같이 글자로도 보여줌)
 export const STATE_LABEL = {
   ok: '정상',
   warn: '주의',

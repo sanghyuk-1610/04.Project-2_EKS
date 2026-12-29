@@ -1,14 +1,13 @@
 /* ─────────────────────────────────────────────────────────────
    hyuk-eks 대시보드 : 시안 B "인프라 도면"
-   - 화면 전체가 모눈 도면. 페이지마다 도면번호(N-01, K-01 ...), 상자는 잉크색 테두리, 모서리는 각지게
+   - 배경은 단색, 모눈은 아키텍처 그림 안에만. 상자는 잉크색 테두리, 모서리는 각지게
    - 색은 상태에만 : 정상, 주의, 장애, 진행 중. 크롬은 무채색
    - 끊길 수 있는 것(Spot)은 점선, On-Demand는 실선
-   - 서체 : IBM Plex Sans KR (UI), IBM Plex Mono (도면번호, Pod 이름, IP, SHA, 시각 눈금)
+   - 서체 : IBM Plex Sans KR (UI), IBM Plex Mono (Pod 이름, IP, SHA, 시각 눈금)
    - 상태색은 dataviz 검증기로 확인 : 네 가지 어느 쌍도 색각 이상 시뮬레이션에서 구분됨 (Delta E 8 이상)
    ───────────────────────────────────────────────────────────── */
 :root {
   --paper: #f4f6f8;
-  --grid: #e4e9ee;
   --panel: #ffffff;
   --sunken: #f2f4f6;
   --ink: #1b2733;
@@ -47,10 +46,6 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   background-color: var(--paper);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 24px 24px;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 14px;
@@ -118,7 +113,6 @@ table { border-collapse: collapse; }
 
 .sheet-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
 .sheet-title { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
-.sheet-code { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--ink-3); margin-right: 10px; letter-spacing: 0; }
 .sheet-lead { margin-top: 2px; color: var(--ink-2); font-size: 13.5px; max-width: 78ch; }
 .refresh { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 
@@ -141,7 +135,7 @@ table { border-collapse: collapse; }
 .grid { display: grid; gap: 16px; align-items: start; }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-wide { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-/* 도면 + 오른쪽 칸 (부품표, 표제란). 넓은 화면에서만 옆에 두고, 좁으면 도면 아래로 */
+/* 도면 + 오른쪽 칸 (리소스 상태, 배포 정보). 넓은 화면에서만 옆에 두고, 좁으면 도면 아래로 */
 .sheet-grid { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'rail' 'under'; }
 .sheet-main { grid-area: main; min-width: 0; }
 .sheet-under { grid-area: under; min-width: 0; }
@@ -176,7 +170,7 @@ table { border-collapse: collapse; }
 }
 .tag-mock { border-style: dashed; }
 
-/* 도면 번호 원 (그림의 번호 = 부품표, 사건 기록의 번호) */
+/* 도면 번호 원 (그림의 번호 = 리소스 상태, 변경 기록의 번호) */
 .callout {
   display: inline-grid;
   place-items: center;
@@ -284,7 +278,7 @@ table { border-collapse: collapse; }
 .kv dt { color: var(--ink-2); }
 .kv dd { min-width: 0; overflow-wrap: anywhere; }
 
-/* ───── 부품표, 표제란 ───── */
+/* ───── 리소스 상태, 배포 정보 ───── */
 .bom td { padding: 6px 10px; }
 .bom td.no { width: 34px; padding-right: 0; }
 .bom .nm { line-height: 1.3; }
@@ -520,7 +514,6 @@ table { border-collapse: collapse; }
   border-bottom: 2px solid transparent;
   margin-bottom: -1.5px;
 }
-.tab .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 6px; }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected='true'] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 

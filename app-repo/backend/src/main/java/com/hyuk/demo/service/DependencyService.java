@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-// RDS, Redis 연결 확인 (개요 부품표, 타임라인 RDS 줄)
+// RDS, Redis 연결 확인 (개요 리소스 상태, 타임라인 RDS 줄)
 // - local 모드에서도 실제로 확인함 (docker compose의 MySQL, Redis)
 // - 연결 대기 시간은 application.yml에서 짧게 잡음 (Hikari 5초, Redis 2초) -> 장애 때 화면이 오래 멈추지 않음
 @Service

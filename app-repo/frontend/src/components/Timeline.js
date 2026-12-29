@@ -5,7 +5,7 @@ import { STATE_LABEL, hhmm, hhmmss } from '../lib/format';
   최근 30분 타임라인 (시안 C의 타임라인을 B 도면 스타일로)
   - 위 : 서비스 4줄 + 배포 2줄. 칸 색 = 그 10초의 상태
   - 아래 : backend CPU, backend Pod 수, 노드 수. 위와 같은 시간축 (축 하나에 측정값 하나)
-  - 세로 점선 = 사건. 번호는 사건 기록 표의 번호와 같음 (그림의 번호 = 표의 번호, 도면 방식)
+  - 세로 점선 = 사건. 번호는 변경 기록 표의 번호와 같음
   - 마우스를 올리면 그 시각의 값 전체, 사건 번호에 올리면 사건 내용
 */
 
@@ -225,7 +225,7 @@ export default function Timeline({ data, target = 60, maxReplicas = 10, activeId
   return (
     <div className="tl" ref={wrapRef}>
       {width > 0 && (
-        <svg width={width} height={g.H} viewBox={`0 0 ${width} ${g.H}`} role="img" aria-label={`최근 30분 서비스별 상태와 사건. ${summary}. 사건 내용은 아래 사건 기록 표에 있습니다.`}>
+        <svg width={width} height={g.H} viewBox={`0 0 ${width} ${g.H}`} role="img" aria-label={`최근 30분 서비스별 상태와 변경. ${summary}. 변경 내용은 아래 변경 기록 표에 있습니다.`}>
           <defs>
             <clipPath id={clipId}>
               <rect x={g.X0} y={0} width={g.X1 - g.X0} height={g.H} />
@@ -388,7 +388,7 @@ export default function Timeline({ data, target = 60, maxReplicas = 10, activeId
         <span><i className="tl-sw" style={{ background: 'var(--busy)' }} />진행 중 (빌드, Sync, 새 Pod)</span>
         <span><i className="tl-sw" style={{ background: 'var(--idle)' }} />실행 없음</span>
         <span><i className="tl-sw tl-sw-none" />기록 없음</span>
-        <span><i className="tl-sw-ev" />사건 (번호는 사건 기록 표)</span>
+        <span><i className="tl-sw-ev" />변경 (번호는 변경 기록 표)</span>
       </div>
     </div>
   );

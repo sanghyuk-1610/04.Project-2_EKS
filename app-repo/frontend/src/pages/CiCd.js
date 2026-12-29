@@ -29,7 +29,7 @@ steps:
 
 const ARGO_YAML = `# ArgoCD Application (요약)
 metadata:
-  name: project1-prod-app
+  name: project2-prod-app
   namespace: argocd
 spec:
   source:
@@ -104,7 +104,6 @@ export default function CiCd() {
   return (
     <>
       <SheetHead
-        code="P-01"
         title="배포 파이프라인"
         lead="main에 push한 코드가 클러스터에 올라가기까지의 상태를 봅니다. 워크플로 실행과 ArgoCD Sync를 여기서 요청할 수 있습니다."
         updatedAt={updatedAt}
@@ -115,7 +114,7 @@ export default function CiCd() {
       />
 
       <div className="stack">
-        <Box id="flow" title="배포 순서" desc="1~4단계는 GitHub Actions가, 5~6단계는 클러스터 안의 ArgoCD가 합니다. CI는 클러스터에 접근하지 않습니다." flush>
+        <Box id="flow" title="배포 순서" flush>
           <ol className="steps">
             {steps.map((st, i) => (
               <li className="step" key={st.title}>
@@ -133,7 +132,6 @@ export default function CiCd() {
           <Box
             id="ci"
             title="GitHub Actions"
-            desc="워크플로 실행은 workflow_dispatch로 main 브랜치를 다시 빌드합니다."
             actions={<ActionButton variant="primary" size="sm" busy={busy.ci} busyLabel="요청하는 중" onClick={() => act('ci', triggerCi)}>워크플로 실행</ActionButton>}
             foot={result.ci ? <Notice result={result.ci} /> : null}
           >
@@ -153,7 +151,6 @@ export default function CiCd() {
           <Box
             id="argocd"
             title="ArgoCD"
-            desc="Sync 실행은 토큰 없이 K8s API로 Application CR에 operation을 넣습니다."
             actions={<ActionButton variant="primary" size="sm" busy={busy.sync} busyLabel="요청하는 중" onClick={() => act('sync', triggerArgoCD)}>Sync 실행</ActionButton>}
             foot={result.sync ? <Notice result={result.sync} /> : null}
           >
@@ -174,7 +171,6 @@ export default function CiCd() {
         <Box
           id="versions"
           title="배포된 버전"
-          desc="클러스터에서 돌고 있는 이미지 태그가 GitHub Actions 마지막 빌드의 커밋과 같은지 비교합니다."
           actions={<MockTag data={deployments} />}
           flush
         >
