@@ -65,6 +65,7 @@ export default function Login({ onLogin }) {
               <tr><td>인프라</td><td>Amazon EKS, Karpenter, Terraform (레이어별 state)</td></tr>
               <tr><td>배포</td><td>GitHub Actions (OIDC), ArgoCD (app-of-apps)</td></tr>
               <tr><td>애플리케이션</td><td>React, Spring Boot, RDS MySQL 8.4, Redis 7</td></tr>
+              <tr><td>확인 결과</td><td>클러스터 재구축 20분 10초, 부하 테스트 169,667건 중 실패 0건</td></tr>
             </tbody>
           </table>
         </div>
