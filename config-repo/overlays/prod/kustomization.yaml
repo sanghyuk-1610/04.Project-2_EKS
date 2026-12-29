@@ -12,7 +12,7 @@ patches:
 images:
 - name: backend
   newName: 159607424416.dkr.ecr.ap-northeast-2.amazonaws.com/backend
-  newTag: e92f6b859478856b2e948365a4961bede61a421f
+  newTag: d37a91d83e36422dd51a4a4956f5513e7ba04690
 - name: frontend
   newName: 159607424416.dkr.ecr.ap-northeast-2.amazonaws.com/frontend
-  newTag: e92f6b859478856b2e948365a4961bede61a421f
+  newTag: d37a91d83e36422dd51a4a4956f5513e7ba04690
