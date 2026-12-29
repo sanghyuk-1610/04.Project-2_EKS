@@ -1,7 +1,6 @@
 # kubeadm 클러스터를 Amazon EKS로 이관
 
-> [Project1](https://github.com/sanghyuk-1610/03.Project-1_kubeadm)에서 kubeadm으로 직접 운영하던 3-Tier 서비스를 **Amazon EKS**로 옮긴 프로젝트입니다.
-> 목표는 *직접 운영하던 영역을 관리형으로*, *노드 단위로 넓게 주던 권한을 Pod 단위로*, *수동 설치를 Git 선언으로* 바꾸고, 그 결과를 숫자로 확인하는 것이었습니다.
+> [Project1](https://github.com/sanghyuk-1610/03.Project-1_kubeadm)에서 kubeadm으로 직접 운영하던 3-Tier 서비스를 Amazon EKS로 옮긴 프로젝트입니다. Control Plane과 DB는 관리형으로 바꾸고, AWS 권한은 Pod마다 따로 줬습니다. 클러스터 구성 요소는 ArgoCD가 Git에서 설치합니다. 옮긴 뒤 배포, 부하, 복구 시간을 직접 측정했습니다.
 
 | 항목 | 내용 |
 |---|---|
@@ -14,7 +13,8 @@
 | 데이터 | Amazon RDS for MySQL 8.4 (Secrets Manager 비밀번호), Redis StatefulSet + EBS gp3 |
 | CI/CD | GitHub Actions (OIDC) → Amazon ECR → ArgoCD app-of-apps (Application 15개) |
 | 관측 | Prometheus, Grafana, Alertmanager → Amazon SNS, Fluent Bit → Loki (S3) |
-| 시연 영상 | [노션 포트폴리오](https://subdued-seahorse-78c.notion.site/432851afe7ad81668c0ccf09ca318cd7) (자동 배포, 부하 테스트, 알람, 노드 교체) |
+| 시연 영상 | [YouTube 재생목록 (5개)](https://www.youtube.com/playlist?list=PLfBYq7GNnM9g) |
+| 포트폴리오 | [노션 포트폴리오](https://subdued-seahorse-78c.notion.site/432851afe7ad81668c0ccf09ca318cd7) |
 
 ## 결과
 
@@ -24,7 +24,18 @@
 | 부하 테스트 | 사용자 400명, 초당 약 394건까지 늘려 15분 동안 169,667건 요청, **실패 0건**, p95 21ms |
 | 자동 배포 | push부터 새 버전으로 전부 바뀔 때까지 8분 23초, 그동안 1초마다 확인한 상품 API 실패 0건 |
 | 노드 교체 | 쇼핑몰 노드 1대를 비우고 2분 8초 뒤 목록에서 사라질 때까지, 1초마다 확인한 상품 API 실패 0건 |
+| Pod 복구 | backend Pod 1개를 삭제한 뒤 68초 만에 새 Pod가 준비됨, 그동안 1초마다 확인한 상품 API 실패 0건 |
 | 비용 (추정) | 같은 조건(NAT 3개)에서 월 $669.08 → $658.92, NAT를 1개로 줄인 현재 구성은 **$565.48 (약 -15%)** |
+
+## 시연 영상
+
+| 시연 | 내용 | 길이 | 영상 |
+|---|---|---|---|
+| 자동 배포 | push → GitHub Actions 빌드 → ArgoCD 자동 sync → 쇼핑몰 화면 변경 | 1분 44초 | [보기](https://youtu.be/9BQou3N7Tfg) |
+| 부하 테스트 | 요청 증가 → HPA가 Pod 확장 → Karpenter가 Spot 노드 추가 → 부하가 끝나면 축소 | 1분 46초 | [보기](https://youtu.be/3wVbk3Vxh9E) |
+| 노드 교체 | 쇼핑몰이 떠 있는 노드를 비움 → Karpenter가 새 Spot 노드 추가 → 그동안 접속 유지 | 1분 20초 | [보기](https://youtu.be/T_aqoOXyzBM) |
+| Pod 복구 | backend Pod 1개를 삭제 → ReplicaSet이 새 Pod 생성 → 68초 뒤 정상, 그동안 접속 유지 | 44초 | [보기](https://youtu.be/Yvno4DuWmcM) |
+| 알람 | 테스트 알람 → Alertmanager → SNS 전송 | 45초 | [보기](https://youtu.be/vedbx4-Pppc) |
 
 ---
 
@@ -101,7 +112,7 @@ Terraform(platform) ─ ArgoCD 설치 ─ root (app-of-apps)
 
 ## 보안
 
-허용만 확인하지 않고, *막혀야 하는 것이 막히는지*까지 테스트 Pod로 확인했습니다.
+허용한 접근이 되는지, 막아야 할 접근이 거부되는지 테스트 Pod로 확인했습니다.
 
 | 구분 | 적용 내용 | 확인한 것 |
 |---|---|---|
