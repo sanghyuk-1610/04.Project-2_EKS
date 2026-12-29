@@ -84,7 +84,7 @@ function networkBase(live) {
       { id: 'ecr', cx: 450, top: 128, icon: 'ecr', name: 'Amazon ECR', role: 'frontend, backend' },
       { id: 'secrets', cx: 600, top: 128, icon: 'secrets', name: 'AWS Secrets Manager', role: 'hyuk-eks/*' },
       { id: 'cloudwatch', cx: 750, top: 128, icon: 'cloudwatch', name: 'Amazon CloudWatch', role: 'control plane 로그' },
-      { id: 'iam', cx: 900, top: 128, icon: 'iam', name: 'AWS IAM', role: 'Pod Identity 7개' },
+      { id: 'iam', cx: 900, top: 128, icon: 'iam', name: 'AWS IAM', role: 'Pod Identity 8개' },
 
       { id: 'alb', cx: 216, top: 424, icon: 'elb', name: 'Elastic Load Balancing', role: 'ALB 노드' },
       { id: 'nat', cx: 370, top: 424, icon: 'nat', tile: 'res', name: 'NAT Gateway', role: 'Private 3개 공용' },

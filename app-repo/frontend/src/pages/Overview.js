@@ -79,7 +79,7 @@ function resourceRows(d, local) {
         : live(readySecrets === secrets.length ? 'ok' : readySecrets ? 'warn' : 'bad', `동기화 ${readySecrets}/${secrets.length}`, 'ExternalSecret Ready 조건')),
     },
     { no: 5, name: 'CloudWatch Logs', where: '리전', ...fixed('control plane 로그', 'api, audit, authenticator 7일') },
-    { no: 6, name: 'AWS IAM', where: '리전', ...fixed('Pod Identity 7개', 'Terraform eks 레이어 설계값') },
+    { no: 6, name: 'AWS IAM', where: '리전', ...fixed('Pod Identity 8개', 'Terraform eks 레이어 설계값') },
     {
       no: 7, name: 'ALB', where: 'Public 서브넷 3개',
       ...(!appPods.length ? live('idle', '확인 중')
