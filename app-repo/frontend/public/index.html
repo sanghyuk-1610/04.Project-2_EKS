@@ -12,6 +12,24 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap"
     />
+    <script>
+      // 배포 중 옛 Pod로 연결되면 새 JS, CSS가 404 -> 1초 뒤 화면을 다시 엶 (최대 3번)
+      (function () {
+        var key = 'asset-retry', failed = false;
+        window.addEventListener('error', function (e) {
+          var url = e.target && (e.target.src || e.target.href);
+          if (failed || !url || url.indexOf('/static/') < 0) return;
+          failed = true;
+          var count = Number(sessionStorage.getItem(key)) || 0;
+          if (count >= 3) return;
+          sessionStorage.setItem(key, count + 1);
+          setTimeout(function () { window.location.reload(); }, 1000);
+        }, true);
+        window.addEventListener('load', function () {
+          if (!failed) sessionStorage.removeItem(key);
+        });
+      })();
+    </script>
     <style>
       body { margin: 0; background: #eef1f4; }
       #root { min-height: 100vh; }
